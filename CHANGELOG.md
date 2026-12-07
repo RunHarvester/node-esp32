@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-07
+
 ### Changed
 
 - Updated dependencies: async-tungstenite 0.35, ed25519-dalek 3, sha2 0.11, base64 0.23, png 0.18.1 (screen preview only).
@@ -27,5 +29,6 @@ First public release.
 - Optional SIMCom A7670E LTE uplink (`lte` feature), a locked production profile (Secure Boot v2, flash encryption,
   encrypted NVS) and an experimental headless ESP32-C3 build; these have not run on hardware yet.
 
-[Unreleased]: https://github.com/RunHarvester/node-esp32/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/RunHarvester/node-esp32/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/RunHarvester/node-esp32/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RunHarvester/node-esp32/releases/tag/v0.1.1
