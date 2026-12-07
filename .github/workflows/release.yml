@@ -56,6 +56,9 @@ jobs:
       - name: System packages
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev python3-venv cmake ninja-build
       - name: ESP toolchain
+        env:
+          # espup asks the GitHub API for the toolchain release; unauthenticated calls hit the shared rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           cargo install espup --version "$ESPUP_VERSION" --locked
           espup install --targets esp32s3 --export-file "$RUNNER_TEMP/export-esp.sh"
