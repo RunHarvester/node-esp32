@@ -84,6 +84,8 @@ pull request where it ran: host only, QEMU, or a board.
   `perf(relay): …`, `build(sdkconfig): …`, `docs: …`. Scopes: `logic`, `ui`, `app`, `ota`, `lte`, `portal`, `relay`,
   `sdkconfig`, `scripts`.
 - Every commit is signed off for the [DCO](https://developercertificate.org/): `git commit -s`.
+- Turn on the repository hooks once per clone: `git config core.hooksPath .githooks`. The `commit-msg` hook rejects a
+  subject that is not Conventional Commits or a message without a sign-off; CI checks the same and the pull request title.
 - One logical change per pull request, with the commands you ran, memory figures (`MEM run` lines) for anything that
   touches buffers, and a screen preview for anything visible. User-visible changes go under "Unreleased" in
   `CHANGELOG.md`.
