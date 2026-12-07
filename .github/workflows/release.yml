@@ -120,8 +120,14 @@ jobs:
           subject-path: dist/*
       - name: Release notes
         run: |
+          # Every release carries its changelog section; a tag without one is a mistake, not a release.
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {found=1; next} found && /^## \[/ {exit} found {print}' CHANGELOG.md > changes.md
+          if ! grep -q '[^[:space:]]' changes.md; then
+            echo "::error::CHANGELOG.md has no section '## [$VERSION] - <date>' with content; add it before tagging."
+            exit 1
+          fi
           {
-            awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {found=1; next} found && /^## \[/ {exit} found {print}' CHANGELOG.md
+            cat changes.md
             echo
             echo "Flash \`rh-esp32s3-$VERSION-full.bin\` at address 0 (see the README); boards that run the firmware already update over the air."
             echo
@@ -131,4 +137,4 @@ jobs:
       - name: Create the draft release
         run: |
           gh release create "$TAG" --draft --verify-tag \
-            --title "RunHarvester Node firmware $VERSION" --notes-file notes.md dist/*
+            --title "RunHarvester Node firmware $VERSION" --notes-file notes.md --generate-notes dist/*
