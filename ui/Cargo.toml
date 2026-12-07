@@ -16,4 +16,4 @@ rh-fw-logic = { path = "../logic" }
 
 [dev-dependencies]
 # Host preview only (`cargo run --example preview`): never part of the firmware.
-png = "0.17"
+png = "0.18"
