@@ -22,7 +22,7 @@ use rh_tunnel_protocol::{
     },
     net_policy::{is_secure_url, Transport},
     open::{read_frame, write_frame},
-    ws::{byte_stream, websocket_config, WsEvent},
+    ws::{byte_stream, websocket_config},
     GatewayFrame, NodeKey, OpenResponse, Session, SessionLimits, ShutdownReason,
 };
 use tokio::{
@@ -174,9 +174,7 @@ impl<C: Connector> Dialer for WsDialer<C> {
         if let Some(mut events) = stream.events() {
             tokio::spawn(async move {
                 while let Some(event) = events.next().await {
-                    if !matches!(event, WsEvent::Ping(_) | WsEvent::Pong(_)) {
-                        log::warn!("tunnel websocket: {event:?}");
-                    }
+                    log::warn!("tunnel websocket: {event:?}");
                 }
             });
         }

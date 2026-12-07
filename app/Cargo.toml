@@ -1,7 +1,7 @@
 [package]
 name = "rh-esp32s3"
 description = "RunHarvester Node firmware for LilyGo T-Display-S3 (NerdMiner v2 hardware)."
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 resolver = "2"
 rust-version = "1.82"
@@ -43,7 +43,7 @@ futures = "0.3"
 log = "0.4"
 rh-fw-logic = { path = "../logic" }
 rh-fw-ui = { path = "../ui" }
-rh-tunnel-protocol = { git = "https://github.com/RunHarvester/node-core", tag = "v0.1.1" }
+rh-tunnel-protocol = { git = "https://github.com/RunHarvester/node-core", tag = "v0.1.2" }
 # Current-thread runtime, no `full`: its `signal` support does not build for esp-idf.
 tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "io-util", "net", "macros"] }
 tokio-util = { version = "0.7", features = ["compat"] }
