@@ -1,0 +1,15 @@
+RunHarvester Node firmware for ESP32
+Copyright (C) 2026 Isentró Kft.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See LICENSE.
+
+"RunHarvester", the RunHarvester logo (ui/assets/logo128.alpha) and the app icons are trademarks of Isentró Kft. and
+are not licensed under the GPL. See TRADEMARKS.md.
+
+The firmware runs on NerdMiner v2 / LilyGo T-Display-S3 hardware. It contains no NerdMiner code.
+
+Rust dependencies and ESP-IDF components are used under their own licenses, as recorded in Cargo.lock,
+app/extra_components.toml and the ESP-IDF distribution.

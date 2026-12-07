@@ -1,0 +1,61 @@
+name: CI
+
+# Host checks of the firmware logic and the screens. The ESP-IDF firmware itself is built by release.yml on tags: it
+# needs the ESP toolchain and downloads ESP-IDF, which is too slow for every pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  host:
+    name: fmt, clippy and host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all -- --check
+      - name: logic
+        working-directory: logic
+        run: |
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+          cargo test --locked --features dev-insecure
+          cargo test --locked --features qemu,dev-insecure
+      - name: ui
+        working-directory: ui
+        run: |
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+
+  # The one check that branch protection requires: green only when every job above is.
+  result:
+    name: CI result
+    if: always()
+    needs: [host]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: All jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

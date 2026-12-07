@@ -1,0 +1,131 @@
+name: Release
+
+# Builds the board firmware (product feature set, development security profile) from a version tag and attaches the
+# images to a draft GitHub release. The maintainer adds the OTA image to the signed update manifest by hand
+# (node-desktop docs/RELEASING.md). Locked production images are never built in CI.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  ESPUP_VERSION: "0.19.0"
+  LDPROXY_VERSION: "0.3.5"
+  ESPFLASH_VERSION: "4.7.0"
+
+jobs:
+  build:
+    name: Board firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The board compares its own version with the manifest: an image whose version differs from its release would
+      # be installed again and again.
+      - name: The tag matches the firmware version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' app/Cargo.toml | head -n 1)"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match the firmware version $version in app/Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: No development feature in the release image
+        run: |
+          if cargo tree --locked --target all -e features -p rh-esp32s3 \
+              | grep -E 'feature "(dev-insecure|qemu|ota-test-key)"'; then
+            echo "::error::the release firmware enables a development feature"
+            exit 1
+          fi
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev python3-venv cmake ninja-build
+      - name: ESP toolchain
+        run: |
+          cargo install espup --version "$ESPUP_VERSION" --locked
+          espup install --targets esp32s3 --export-file "$RUNNER_TEMP/export-esp.sh"
+          cargo install ldproxy --version "$LDPROXY_VERSION" --locked
+          cargo install espflash --version "$ESPFLASH_VERSION" --locked
+      - name: Build the firmware
+        working-directory: app
+        run: |
+          . "$RUNNER_TEMP/export-esp.sh"
+          # esp-idf-sys refuses long output paths, so the target directory stays short.
+          export CARGO_TARGET_DIR=/tmp/t
+          export ESP_IDF_TOOLS_INSTALL_DIR="custom:$RUNNER_TEMP/idf"
+          export ESP_IDF_SDKCONFIG_DEFAULTS="$PWD/sdkconfig.defaults;$PWD/sdkconfig.board"
+          cargo build --profile rel --locked
+      - name: Images
+        working-directory: app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          out=/tmp/t/xtensa-esp32s3-espidf/rel
+          boot="$(ls -t "$out"/build/esp-idf-sys-*/out/build/bootloader/bootloader.bin | head -n 1)"
+          mkdir -p ../dist
+          espflash save-image --chip esp32s3 --flash-size 16mb "$out/rh-esp32s3" "../dist/rh-esp32s3-$VERSION.bin"
+          espflash save-image --merge --chip esp32s3 --flash-size 16mb --bootloader "$boot" \
+            --partition-table partitions.csv "$out/rh-esp32s3" "../dist/rh-esp32s3-$VERSION-full.bin"
+          ls -l ../dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-esp32
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Draft release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the draft release
+      id-token: write # sign the build provenance attestation
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ github.ref_name }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-esp32
+          path: dist
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Release notes
+        run: |
+          {
+            awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {found=1; next} found && /^## \[/ {exit} found {print}' CHANGELOG.md
+            echo
+            echo "Flash \`rh-esp32s3-$VERSION-full.bin\` at address 0 (see the README); boards that run the firmware already update over the air."
+            echo
+            echo "<!-- Before publishing: add rh-esp32s3-$VERSION.bin to the update manifest and sign it (node-desktop docs/RELEASING.md, ESP32). -->"
+          } > notes.md
+          cat notes.md
+      - name: Create the draft release
+        run: |
+          gh release create "$TAG" --draft --verify-tag \
+            --title "RunHarvester Node firmware $VERSION" --notes-file notes.md dist/*

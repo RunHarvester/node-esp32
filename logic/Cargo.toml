@@ -1,0 +1,39 @@
+[package]
+name = "rh-fw-logic"
+description = "Firmware logic without esp-idf dependencies: account, API client, tunnel, relay, limits, node state."
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Lets plain `ws://`/`http://` reach private LAN addresses. Never enabled in product builds.
+dev-insecure = ["rh-tunnel-protocol/dev-insecure"]
+# QEMU build: together with `dev-insecure` the relay may reach the emulator's host network (10.0.2.0/24) and nothing
+# else of the private ranges.
+qemu = []
+
+[dependencies]
+async-tungstenite = { version = "0.29", default-features = false }
+base64 = "0.22"
+# Only for `ensure_current` (manifest expiry): no clock feature, the caller hands over unix seconds.
+chrono = { version = "0.4", default-features = false }
+futures = "0.3"
+log = "0.4"
+# The manifest format and its signature check, shared with the desktop updater; without its `client` feature
+# (no reqwest, no tokio-full).
+rh-node-update = { git = "https://github.com/RunHarvester/node-core", tag = "v0.1.1", default-features = false }
+rh-tunnel-protocol = { git = "https://github.com/RunHarvester/node-core", tag = "v0.1.1" }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# Without `full`: its `signal` support does not build for esp-idf. `net` is for the relay and the dialer.
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "io-util", "net", "macros"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+url = "2"
+
+[dev-dependencies]
+ed25519-dalek = "2"

@@ -1,0 +1,11 @@
+# Name,   Type, SubType,  Offset,   Size,     Flags
+# Production table (flash encryption + NVS encryption), flashed at 0xC000 (CONFIG_PARTITION_TABLE_OFFSET in
+# sdkconfig.production: the signed bootloader is 40 KB). Compared with partitions.csv: the table and nvs moved down
+# to make room, nvs is 60 KB instead of 64 KB, `nvs_keys` is new; otadata, phy_init and the ota_* slots keep their
+# sizes and ota_0/ota_1 their offsets. App slots are 64 KB aligned (Secure Boot v2).
+nvs,      data, nvs,       0xd000,   0xf000,
+nvs_keys, data, nvs_keys,  0x1c000,  0x1000,  encrypted
+otadata,  data, ota,       0x1d000,  0x2000,
+phy_init, data, phy,       0x1f000,  0x1000,
+ota_0,    app,  ota_0,     0x20000,  0x400000,
+ota_1,    app,  ota_1,     0x420000, 0x400000,

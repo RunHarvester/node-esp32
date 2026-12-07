@@ -1,0 +1,62 @@
+# Common to every build (QEMU and board). The partition table is NOT set here: esp-idf-sys ignores a custom one and
+# it is applied when the image is made (`--partition-table partitions.csv`, see ../README.md).
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
+CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=4096
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=8192
+
+# T-Display-S3: 16 MB flash, 8 MB octal PSRAM, 240 MHz.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+
+# lwIP: 16 tunnel streams + control socket + API/DNS/SNTP with room to spare (>= 24 sockets).
+CONFIG_LWIP_MAX_SOCKETS=32
+CONFIG_LWIP_MAX_ACTIVE_TCP=32
+
+# Emulated Ethernet for QEMU; harmless on the board.
+CONFIG_ETH_USE_OPENETH=y
+
+# HTTPS to the RunHarvester API: certificate bundle (needs correct time, see SNTP).
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+
+# Memory plan for 16 tunnel streams: internal RAM (about 350 KB free at boot) is for lwIP, task stacks
+# and DMA; everything bigger than 512 B (relay and yamux buffers, WebSocket frames, lwIP's ~1.5 KB TCP segments) goes to
+# the 8 MB PSRAM, and so do the mbedTLS buffers (a TLS session otherwise takes ~40 KB of internal RAM). At 2 KB the
+# segments stayed internal: ~3.7 KB of internal RAM per busy connection, and 16 downloads pushed it below the 32 KB
+# floor of the memory guard; at 512 B it is ~1.4 KB per connection.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=512
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# 1 ms tick: tokio timers and the speed limiter wait in steps of a tick.
+CONFIG_FREERTOS_HZ=1000
+# lwIP (sockets, TCP windows) and Wi-Fi buffers try PSRAM first: 16 connections with the windows below would
+# otherwise eat all of internal RAM (measured: ~16 KB internal per busy connection with the 5.7 KB defaults).
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_LWIP_TCP_WND_DEFAULT=11680
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=11680
+# Signed OTA with rollback: the bootloader boots a freshly written OTA image as "pending verify" and goes
+# back to the previous slot if the chip resets before the firmware confirms itself (the first tunnel, `ota.rs`).
+# Needs the two-slot table of partitions.csv in flash (written with `espflash --partition-table`, see README).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+# QEMU's emulated Ethernet drops frames when it has few DMA buffers (default 4 rx, 1 tx) and 16 connections stream at once.
+CONFIG_ETH_OPENETH_DMA_RX_BUFFER_NUM=16
+CONFIG_ETH_OPENETH_DMA_TX_BUFFER_NUM=4
+
+# Setup portal: phones send long request headers (cookies, user agent) to the captive-portal page; the default
+# 512 bytes answers them with 431.
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# LTE: PPP over the modem's UART through lwIP's PPP netif (esp-idf-svc `EspNetifDriver`). Always on, so a
+# build with and without the `lte` feature shares one sdkconfig (the code is dropped by the linker where unused). LCP echo
+# finds a dead link (a hung modem) in about 30 s and ends the session with a PPP status event (PEERDEAD); a session ended
+# by the peer (LCP terminate, PDP reset) raises only the IDF's "address lost" event. The node takes both (and its own
+# take-down) as the end of the link and dials again.
+CONFIG_LWIP_PPP_SUPPORT=y
+CONFIG_LWIP_PPP_PAP_SUPPORT=y
+CONFIG_LWIP_ENABLE_LCP_ECHO=y
+CONFIG_LWIP_LCP_ECHOINTERVAL=10
+CONFIG_LWIP_LCP_MAXECHOFAILS=3

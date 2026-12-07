@@ -1,0 +1,16 @@
+# Firmware workspace: not a member of the repository's root workspace (the Xtensa toolchain cannot build that one).
+# `logic` and `ui` are plain Rust and are tested on the host; `app` is the esp-idf binary (build from its own directory, see README).
+[workspace]
+resolver = "2"
+members = ["logic", "ui", "app"]
+
+# `release` is too long for esp-idf-sys's output path limit.
+[profile.rel]
+inherits = "release"
+opt-level = "s"
+
+# Shared package metadata. The firmware keeps its own version in each crate: the OTA manifest compares it.
+[workspace.package]
+authors = ["Isentró Kft."]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/RunHarvester/node-esp32"

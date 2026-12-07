@@ -1,0 +1,52 @@
+[package]
+name = "rh-esp32s3"
+description = "RunHarvester Node firmware for LilyGo T-Display-S3 (NerdMiner v2 hardware)."
+version = "0.1.1"
+edition = "2021"
+resolver = "2"
+rust-version = "1.82"
+publish = false
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "rh-esp32s3"
+harness = false
+
+[features]
+# Real board: Wi-Fi STA, ST7789 on the i80 bus, GPIO0/GPIO14 buttons.
+default = ["board"]
+board = []
+# QEMU: emulated `open_eth` instead of Wi-Fi, the virtual RGB panel, `btn` serial gestures instead of buttons. Build with `--no-default-features --features qemu`.
+qemu = ["rh-fw-logic/qemu"]
+# Plain `ws://`/`http://` to private LAN addresses, forwarded to `rh-tunnel-protocol/dev-insecure` by
+# `rh-fw-logic`; also enables the `api <url>`, `memfloor` and `tlscheck` serial commands. Together with `qemu` the
+# relay may reach the emulator's host network.
+dev-insecure = ["rh-fw-logic/dev-insecure"]
+# ESP32-C3: the board build without the T-Display's screen and buttons (`screen_headless.rs`). Build with
+# `--features c3 --config .cargo/config.c3.toml` (see docs/ESP32.md); the chip limits themselves follow the target.
+c3 = []
+# The screen thread's stack (12 KB) in internal RAM instead of 16 KB in PSRAM.
+internal-stack = []
+# LTE modem: A7670E on UART1 with RTS/CTS, PPP through lwIP; the portal offers Wi-Fi or LTE. Only the
+# board has the driver (QEMU has no modem: `qemu,lte` builds and runs on the emulated Ethernet).
+lte = []
+# OTA checks trust the public key in the `RH_OTA_TEST_KEY` build variable (base64) instead of the release key. QEMU
+# tests only: the build refuses this feature on the board.
+ota-test-key = []
+
+[dependencies]
+anyhow = "1"
+esp-idf-svc = { version = "0.54", features = ["critical-section"] }
+futures = "0.3"
+log = "0.4"
+rh-fw-logic = { path = "../logic" }
+rh-fw-ui = { path = "../ui" }
+rh-tunnel-protocol = { git = "https://github.com/RunHarvester/node-core", tag = "v0.1.1" }
+# Current-thread runtime, no `full`: its `signal` support does not build for esp-idf.
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "io-util", "net", "macros"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+
+[build-dependencies]
+embuild = "0.33"

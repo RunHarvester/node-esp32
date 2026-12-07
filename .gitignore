@@ -1,0 +1,16 @@
+# Secure Boot / flash encryption keys must never be committed (they live outside the repo)
+*.pem
+*.key
+*signing_key*
+*encryption_key*
+sdkconfig.signing-key
+
+# Build leftovers (CARGO_TARGET_DIR is outside the repo, see README.md)
+target/
+**/.embuild/
+**/sdkconfig
+**/sdkconfig.old
+**/managed_components/
+**/*.img
+# Local [patch] onto a sibling node-core checkout
+/.cargo/config.toml

@@ -1,0 +1,4 @@
+# Extra defaults for real T-Display-S3 builds: the console is the native USB port (no UART0 on the USB connector).
+# QEMU builds must NOT use this file (QEMU has no USB-Serial-JTAG). Select it with
+#   $env:ESP_IDF_SDKCONFIG_DEFAULTS = "sdkconfig.defaults;sdkconfig.board"
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

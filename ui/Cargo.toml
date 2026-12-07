@@ -1,0 +1,19 @@
+[package]
+name = "rh-fw-ui"
+description = "Screen of the node (170x320 ST7789): screens drawn into an embedded-graphics target, button gestures, dimming. No esp-idf, tested on the host."
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+embedded-graphics = "0.8"
+profont = "0.7"
+qrcodegen = "1.8"
+rh-fw-logic = { path = "../logic" }
+
+[dev-dependencies]
+# Host preview only (`cargo run --example preview`): never part of the firmware.
+png = "0.17"

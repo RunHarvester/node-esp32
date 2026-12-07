@@ -1,0 +1,4 @@
+# Read through ESP_IDF_SYS_EXTRA_COMPONENTS_FILE (.cargo/config.toml). esp-idf-sys makes no bindings for managed components:
+# `src/panel_qemu.rs` declares its one call, `esp_lcd_new_rgb_qemu`. The board build never calls it and the linker drops it.
+[[extra_components]]
+remote_component = { name = "espressif/esp_lcd_qemu_rgb", version = "1.0.2" }

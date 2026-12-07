@@ -1,0 +1,13 @@
+# ESP32-C3 build: the same firmware for the RISC-V chip. Layered over `config.toml` by
+#   cargo build --profile rel --features c3 --config .cargo/config.c3.toml
+# `MCU` and the target replace the S3's; everything else of `config.toml` (build-std, `espidf_time64`, ESP-IDF version,
+# the `esp` toolchain of `rust-toolchain.toml`) applies as it is. Use a target directory and an sdkconfig of its own
+# (docs/ESP32.md, "ESP32-C3").
+[build]
+target = "riscv32imc-esp-espidf"
+
+[target.riscv32imc-esp-espidf]
+linker = "ldproxy"
+
+[env]
+MCU = "esp32c3"

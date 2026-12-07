@@ -1,0 +1,24 @@
+# Read only when cargo runs from this directory, so host tests of `../logic` are not forced onto the Xtensa target.
+[build]
+target = "xtensa-esp32s3-espidf"
+
+[target.xtensa-esp32s3-espidf]
+linker = "ldproxy"
+
+[target.'cfg(target_os = "espidf")']
+rustflags = ["--cfg", "espidf_time64"]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+
+[env]
+MCU = "esp32s3"
+ESP_IDF_VERSION = "v5.5.5"
+# ESP_IDF_TOOLS_INSTALL_DIR is not set here: export `custom:<dir>` in the shell (a path of your choice, short on Windows).
+# Without it embuild installs the tools under the workspace (`.embuild`).
+ESP_IDF_SDKCONFIG_DEFAULTS = { value = "sdkconfig.defaults", relative = true }
+# The virtual RGB panel of QEMU is a managed component of the ESP Component Registry: esp-idf-sys builds it from
+# this file (the component manager downloads it; needs the network on the first build). A file named by an env var (not
+# `package.metadata`: esp-idf-sys cannot find the root crate when CARGO_TARGET_DIR is outside the workspace) is
+# tracked, so a change reruns the esp-idf-sys build script.
+ESP_IDF_SYS_EXTRA_COMPONENTS_FILE = { value = "extra_components.toml", relative = true }
