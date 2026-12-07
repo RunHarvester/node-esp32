@@ -29,7 +29,7 @@ rh-tunnel-protocol = { git = "https://github.com/RunHarvester/node-core", tag = 
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 # Without `full`: its `signal` support does not build for esp-idf. `net` is for the relay and the dialer.
 tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "io-util", "net", "macros"] }
 tokio-util = { version = "0.7", features = ["compat"] }
