@@ -64,7 +64,9 @@ impl Transport for DohThread {
             body: request.body.clone(),
         };
 
-        self.jobs.send((job, reply)).map_err(|_| "the DoH thread is gone".to_owned())?;
+        self.jobs
+            .send((job, reply))
+            .map_err(|_| "the DoH thread is gone".to_owned())?;
 
         answer.recv().map_err(|_| "the DoH thread is gone".to_owned())?
     }

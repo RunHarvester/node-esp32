@@ -105,7 +105,9 @@ impl Screen {
             sys::esp_pthread_set_cfg(&config);
         }
 
-        let spawned = thread::Builder::new().stack_size(STACK_BYTES).spawn(move || run(inner, changed, reset));
+        let spawned = thread::Builder::new()
+            .stack_size(STACK_BYTES)
+            .spawn(move || run(inner, changed, reset));
 
         // SAFETY: back to the default configuration for every other thread.
         unsafe {
@@ -177,7 +179,9 @@ impl Screen {
 }
 
 fn unix_now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 fn run(inner: Arc<Mutex<Inner>>, changed: Arc<AtomicBool>, reset: Arc<AtomicBool>) {

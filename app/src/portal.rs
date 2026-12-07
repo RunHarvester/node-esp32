@@ -139,7 +139,11 @@ impl Server {
             Ok(())
         })?;
 
-        Ok(Self { _http: http, page, forms })
+        Ok(Self {
+            _http: http,
+            page,
+            forms,
+        })
     }
 
     fn set_stage(&self, stage: Stage) {
@@ -149,7 +153,14 @@ impl Server {
 
 fn send_html(request: Request<&mut EspHttpConnection<'_>>, html: &str) -> anyhow::Result<()> {
     request
-        .into_response(200, None, &[("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")])?
+        .into_response(
+            200,
+            None,
+            &[
+                ("Content-Type", "text/html; charset=utf-8"),
+                ("Cache-Control", "no-store"),
+            ],
+        )?
         .write_all(html.as_bytes())?;
 
     Ok(())
@@ -167,18 +178,21 @@ impl Dns {
         let (stop, stopped) = mpsc::channel::<()>();
 
         socket.set_read_timeout(Some(Duration::from_millis(500)))?;
-        std::thread::Builder::new().name("dns".into()).stack_size(6144).spawn(move || {
-            let mut query = [0u8; 512];
+        std::thread::Builder::new()
+            .name("dns".into())
+            .stack_size(6144)
+            .spawn(move || {
+                let mut query = [0u8; 512];
 
-            // The sender is dropped with `Dns`: that is the stop.
-            while !matches!(stopped.try_recv(), Err(mpsc::TryRecvError::Disconnected)) {
-                if let Ok((len, from)) = socket.recv_from(&mut query) {
-                    if let Some(reply) = portal::dns_reply(&query[..len], ip) {
-                        let _ = socket.send_to(&reply, from);
+                // The sender is dropped with `Dns`: that is the stop.
+                while !matches!(stopped.try_recv(), Err(mpsc::TryRecvError::Disconnected)) {
+                    if let Ok((len, from)) = socket.recv_from(&mut query) {
+                        if let Some(reply) = portal::dns_reply(&query[..len], ip) {
+                            let _ = socket.send_to(&reply, from);
+                        }
                     }
                 }
-            }
-        })?;
+            })?;
 
         Ok(Self(stop))
     }
@@ -194,7 +208,9 @@ struct SetupDevice<'a> {
 
 impl Device for SetupDevice<'_> {
     fn wait_form(&mut self, error: Option<&str>) -> Form {
-        self.server.set_stage(Stage::Form { error: error.map(str::to_owned) });
+        self.server.set_stage(Stage::Form {
+            error: error.map(str::to_owned),
+        });
 
         loop {
             match self.server.forms.recv_timeout(POLL) {
@@ -239,7 +255,13 @@ fn random() -> u32 {
 
 /// Runs the setup to the end: returns once the owner's network works and its settings are stored. `idle` is called
 /// about ten times a second while the portal waits.
-pub fn run(net: &mut Net, store: &impl Store, screen: &Screen, mac: [u8; 6], idle: &mut dyn FnMut()) -> anyhow::Result<()> {
+pub fn run(
+    net: &mut Net,
+    store: &impl Store,
+    screen: &Screen,
+    mac: [u8; 6],
+    idle: &mut dyn FnMut(),
+) -> anyhow::Result<()> {
     // The radio first: the password below is drawn from its noise.
     net.start_radio()?;
 
@@ -252,7 +274,10 @@ pub fn run(net: &mut Net, store: &impl Store, screen: &Screen, mac: [u8; 6], idl
 
     let server = Server::start(home, networks)?;
 
-    screen.set_setup(Some(AccessPoint { ssid: ssid.clone(), password }));
+    screen.set_setup(Some(AccessPoint {
+        ssid: ssid.clone(),
+        password,
+    }));
     log::info!(
         "setup: network {ssid} (the password is on the screen), portal on http://{}.{}.{}.{}/",
         home[0],

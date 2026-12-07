@@ -243,7 +243,11 @@ impl<T: Transport> DeviceAuth for HttpApi<T> {
 
         let response = self.send_raw(self.form(
             TOKEN_PATH,
-            &[("grant_type", DEVICE_GRANT), ("device_code", device_code), ("client_id", CLIENT_ID)],
+            &[
+                ("grant_type", DEVICE_GRANT),
+                ("device_code", device_code),
+                ("client_id", CLIENT_ID),
+            ],
         ))?;
 
         match response.status {
@@ -293,7 +297,10 @@ mod tests {
             ));
 
             self.reply
-                .map(|status| Response { status, body: Vec::new() })
+                .map(|status| Response {
+                    status,
+                    body: Vec::new(),
+                })
                 .map_err(str::to_owned)
         }
     }
@@ -307,13 +314,24 @@ mod tests {
             (Ok(401), Error::SignedOut, false),
             (Ok(500), Error::Status(500), true),
             (Ok(503), Error::Status(503), true),
-            (Err("no route to host"), Error::Transport("no route to host".into()), true),
+            (
+                Err("no route to host"),
+                Error::Transport("no route to host".into()),
+                true,
+            ),
         ];
 
         for (reply, expected, token_kept) in cases {
             let store = Arc::new(MemoryStore::default());
             let sent = Rc::new(RefCell::new(Vec::new()));
-            let api = HttpApi::new(FakeTransport { reply, sent: sent.clone() }, "https://api.example.com/").unwrap();
+            let api = HttpApi::new(
+                FakeTransport {
+                    reply,
+                    sent: sent.clone(),
+                },
+                "https://api.example.com/",
+            )
+            .unwrap();
             let account = Account::new(store.clone(), api);
 
             account.provision("a b+c/=&").unwrap();
@@ -338,10 +356,15 @@ mod tests {
         struct Canned(std::cell::RefCell<Vec<(u16, &'static str)>>, Rc<RefCell<Vec<String>>>);
         impl Transport for Canned {
             fn send(&self, request: &Request) -> std::result::Result<Response, String> {
-                self.1.borrow_mut().push(format!("{} {}", request.url, String::from_utf8_lossy(&request.body)));
+                self.1
+                    .borrow_mut()
+                    .push(format!("{} {}", request.url, String::from_utf8_lossy(&request.body)));
                 let (status, body) = self.0.borrow_mut().remove(0);
 
-                Ok(Response { status, body: body.as_bytes().to_vec() })
+                Ok(Response {
+                    status,
+                    body: body.as_bytes().to_vec(),
+                })
             }
         }
 
@@ -398,7 +421,11 @@ mod tests {
             assert!(matches!(HttpApi::new(Never, url), Err(Error::InsecureUrl(_))), "{url}");
         }
 
-        for url in ["ws://192.168.1.10:8080", "ws://10.0.2.2:9000", "ws://gateway.example.com"] {
+        for url in [
+            "ws://192.168.1.10:8080",
+            "ws://10.0.2.2:9000",
+            "ws://gateway.example.com",
+        ] {
             assert_eq!(check_gateway_url(url), Err(Error::InsecureUrl(url.into())), "{url}");
         }
 

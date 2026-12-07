@@ -17,12 +17,18 @@ pub enum Command {
     Api(String),
     /// `limits <month_mb> <mbit_s>`: monthly traffic limit in MB and speed limit in Mbit/s per direction; 0 is no
     /// limit (the portal asks for the same two).
-    Limits { month_mb: u64, mbit_s: u64 },
+    Limits {
+        month_mb: u64,
+        mbit_s: u64,
+    },
     /// `pause` / `resume`: what the long press of a button does.
     Pause,
     Resume,
     /// `memfloor <internal_kb> <psram_kb>`: dev override of the free-memory floor below which opens are refused.
-    MemFloor { internal_kb: usize, psram_kb: usize },
+    MemFloor {
+        internal_kb: usize,
+        psram_kb: usize,
+    },
     /// `tlscheck <host>`: dev check of the `wss://` path: a TLS handshake with the certificate checked against the
     /// trust store, then one plain HTTPS `GET /` (no WebSocket upgrade); no credentials are sent.
     TlsCheck(String),
@@ -57,11 +63,21 @@ pub fn parse(line: &str) -> Option<Command> {
         "resume" if rest.is_empty() => Some(Command::Resume),
         "pause" => Some(Command::Invalid("pause")),
         "resume" => Some(Command::Invalid("resume")),
-        "limits" => match rest.split_whitespace().map(str::parse).collect::<Result<Vec<u64>, _>>().as_deref() {
+        "limits" => match rest
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<Vec<u64>, _>>()
+            .as_deref()
+        {
             Ok(&[month_mb, mbit_s]) => Some(Command::Limits { month_mb, mbit_s }),
             _ => Some(Command::Invalid("limits")),
         },
-        "memfloor" => match rest.split_whitespace().map(str::parse).collect::<Result<Vec<usize>, _>>().as_deref() {
+        "memfloor" => match rest
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<Vec<usize>, _>>()
+            .as_deref()
+        {
             Ok(&[internal_kb, psram_kb]) => Some(Command::MemFloor { internal_kb, psram_kb }),
             _ => Some(Command::Invalid("memfloor")),
         },
@@ -71,7 +87,9 @@ pub fn parse(line: &str) -> Option<Command> {
             "both" => Some(Command::Btn(Press::Both)),
             _ => Some(Command::Invalid("btn")),
         },
-        "dim" => rest.parse().map_or(Some(Command::Invalid("dim")), |secs| Some(Command::Dim(secs))),
+        "dim" => rest
+            .parse()
+            .map_or(Some(Command::Invalid("dim")), |secs| Some(Command::Dim(secs))),
         "uistatus" if single => Some(Command::UiStatus(rest.into())),
         "uistatus" => Some(Command::Invalid("uistatus")),
         "tlscheck" if single => Some(Command::TlsCheck(rest.into())),
@@ -90,14 +108,32 @@ mod tests {
         assert_eq!(parse("provision tok-123\r"), Some(Command::Provision("tok-123".into())));
         // The portal replaced the `wifi` command: a mistyped password must not be echoed back.
         assert_eq!(parse("wifi Home secret-pass"), Some(Command::Unknown(21)));
-        assert_eq!(parse("api http://10.0.2.2:3000"), Some(Command::Api("http://10.0.2.2:3000".into())));
+        assert_eq!(
+            parse("api http://10.0.2.2:3000"),
+            Some(Command::Api("http://10.0.2.2:3000".into()))
+        );
 
         assert_eq!(parse("pause"), Some(Command::Pause));
         assert_eq!(parse("resume\r"), Some(Command::Resume));
-        assert_eq!(parse("limits 5000 8"), Some(Command::Limits { month_mb: 5000, mbit_s: 8 }));
+        assert_eq!(
+            parse("limits 5000 8"),
+            Some(Command::Limits {
+                month_mb: 5000,
+                mbit_s: 8
+            })
+        );
         assert_eq!(parse("limits 0 0"), Some(Command::Limits { month_mb: 0, mbit_s: 0 }));
-        assert_eq!(parse("memfloor 20 300"), Some(Command::MemFloor { internal_kb: 20, psram_kb: 300 }));
-        assert_eq!(parse("tlscheck example.com"), Some(Command::TlsCheck("example.com".into())));
+        assert_eq!(
+            parse("memfloor 20 300"),
+            Some(Command::MemFloor {
+                internal_kb: 20,
+                psram_kb: 300
+            })
+        );
+        assert_eq!(
+            parse("tlscheck example.com"),
+            Some(Command::TlsCheck("example.com".into()))
+        );
         assert_eq!(parse("btn long"), Some(Command::Btn(Press::Long)));
         assert_eq!(parse("btn tap"), Some(Command::Invalid("btn")));
         assert_eq!(parse("dim 20"), Some(Command::Dim(20)));

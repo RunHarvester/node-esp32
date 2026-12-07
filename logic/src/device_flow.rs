@@ -55,7 +55,11 @@ pub trait DeviceAuth {
 #[derive(Debug)]
 pub enum Outcome {
     /// A fresh code: show it (the first one, or after the old one expired or was refused), then wait `wait`.
-    NewCode { user_code: String, uri: String, wait: Duration },
+    NewCode {
+        user_code: String,
+        uri: String,
+        wait: Duration,
+    },
     Wait(Duration),
     Granted(TokenSet),
 }
@@ -106,7 +110,10 @@ impl<'a, A: DeviceAuth> Flow<'a, A> {
         let interval = Duration::from_secs(code.interval.clamp(1, MAX_INTERVAL));
         let outcome = Outcome::NewCode {
             user_code: code.user_code.clone(),
-            uri: code.verification_uri_complete.clone().unwrap_or_else(|| code.verification_uri.clone()),
+            uri: code
+                .verification_uri_complete
+                .clone()
+                .unwrap_or_else(|| code.verification_uri.clone()),
             wait: interval,
         };
 
@@ -136,7 +143,11 @@ mod tests {
 
     impl Script {
         fn new(polls: Vec<Result<Poll>>) -> Self {
-            Self { polls: RefCell::new(polls.into()), started: RefCell::new(0), expires_in: 600 }
+            Self {
+                polls: RefCell::new(polls.into()),
+                started: RefCell::new(0),
+                expires_in: 600,
+            }
         }
     }
 
@@ -164,7 +175,11 @@ mod tests {
     }
 
     fn tokens() -> TokenSet {
-        TokenSet { access_token: "access".into(), refresh_token: "refresh".into(), expires_in: 900 }
+        TokenSet {
+            access_token: "access".into(),
+            refresh_token: "refresh".into(),
+            expires_in: 900,
+        }
     }
 
     /// Pending -> token; `slow_down` adds 5 s each time; an expired or refused code (and a code past its

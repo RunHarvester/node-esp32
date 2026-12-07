@@ -25,7 +25,10 @@ use rh_tunnel_protocol::{
     ws::{byte_stream, websocket_config, WsEvent},
     GatewayFrame, NodeKey, OpenResponse, Session, SessionLimits, ShutdownReason,
 };
-use tokio::{sync::mpsc, task::{AbortHandle, JoinSet}};
+use tokio::{
+    sync::mpsc,
+    task::{AbortHandle, JoinSet},
+};
 
 use crate::{memory::IS_SMALL_BOARD, relay::Relay};
 
@@ -42,7 +45,11 @@ pub const ESP_MAX_STREAMS_S3: usize = 16;
 pub const ESP_MAX_STREAMS_C3: usize = 4;
 
 /// Streams that carry data at once, announced to the gateway in `x-rh-node-limits`.
-pub const MAX_STREAMS: usize = if IS_SMALL_BOARD { ESP_MAX_STREAMS_C3 } else { ESP_MAX_STREAMS_S3 };
+pub const MAX_STREAMS: usize = if IS_SMALL_BOARD {
+    ESP_MAX_STREAMS_C3
+} else {
+    ESP_MAX_STREAMS_S3
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectError {
@@ -119,7 +126,10 @@ impl<C: Connector> Dialer for WsDialer<C> {
             .port_or_known_default()
             .ok_or_else(|| ConnectError::Unreachable("the gateway URL has no port".into()))?;
         let mut request = url.as_str().into_client_request().map_err(unreachable)?;
-        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
         let websocket_key = request
             .headers()
             .get(WEBSOCKET_KEY_HEADER)
@@ -199,7 +209,9 @@ fn refusal(response: &Response<Option<Vec<u8>>>) -> ConnectError {
             if reason == REFUSAL_CLOCK_SKEW {
                 ConnectError::ClockSkew
             } else {
-                ConnectError::Unreachable(format!("gateway refused the tunnel upgrade (HTTP 400, reason: {reason})"))
+                ConnectError::Unreachable(format!(
+                    "gateway refused the tunnel upgrade (HTTP 400, reason: {reason})"
+                ))
             }
         }
         status if status.as_u16() == HTTP_UPGRADE_REQUIRED => ConnectError::UpdateRequired,
@@ -344,9 +356,18 @@ mod tests {
         // At the wire: which answer becomes which `ConnectError`, and the `x-rh-node-limits` header.
         let key = NodeKey::generate();
         let refusals = [
-            ("HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\n\r\n", ConnectError::Unauthorized),
-            ("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n", ConnectError::Revoked),
-            ("HTTP/1.1 426 Upgrade Required\r\ncontent-length: 0\r\n\r\n", ConnectError::UpdateRequired),
+            (
+                "HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\n\r\n",
+                ConnectError::Unauthorized,
+            ),
+            (
+                "HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n",
+                ConnectError::Revoked,
+            ),
+            (
+                "HTTP/1.1 426 Upgrade Required\r\ncontent-length: 0\r\n\r\n",
+                ConnectError::UpdateRequired,
+            ),
             (
                 "HTTP/1.1 400 Bad Request\r\nx-rh-refusal-reason: clock_skew\r\ncontent-length: 0\r\n\r\n",
                 ConnectError::ClockSkew,
@@ -356,7 +377,9 @@ mod tests {
         for (index, (response, expected)) in refusals.into_iter().enumerate() {
             let (address, served) = refusing_gateway(response).await;
             // The `udp` capability goes with the first upgrade and is absent from the second.
-            let result = dialer(index == 0).dial(&format!("ws://{address}"), "token-1", "node-1", &key).await;
+            let result = dialer(index == 0)
+                .dial(&format!("ws://{address}"), "token-1", "node-1", &key)
+                .await;
 
             assert_eq!(result.err(), Some(expected), "{response}");
 
@@ -405,7 +428,9 @@ mod tests {
             "HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\n\r\n",
         ] {
             let (address, _served) = refusing_gateway(response).await;
-            let result = dialer(false).dial(&format!("ws://{address}"), "token-1", "node-1", &key).await;
+            let result = dialer(false)
+                .dial(&format!("ws://{address}"), "token-1", "node-1", &key)
+                .await;
 
             assert!(matches!(result.err(), Some(ConnectError::Unreachable(_))), "{response}");
         }
@@ -413,7 +438,9 @@ mod tests {
 
     #[tokio::test]
     async fn plain_text_to_a_public_gateway_is_refused_before_any_connection() {
-        let result = dialer(false).dial("ws://gateway.example.com", "token", "node-1", &NodeKey::generate()).await;
+        let result = dialer(false)
+            .dial("ws://gateway.example.com", "token", "node-1", &NodeKey::generate())
+            .await;
 
         assert!(matches!(result.err(), Some(ConnectError::Unreachable(reason)) if reason.contains("plain-text")));
     }

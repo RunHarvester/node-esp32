@@ -156,7 +156,11 @@ impl Relay {
                 // followed by the close corrupts the heap under load (a TCP pcb's guard overwritten, reboot in
                 // `tcp_free`; 2-3 per 5 min of 16 downloads, none without it). The target keeps answering until it
                 // closes or `HALF_CLOSE_GRACE` runs out, then the socket is closed whole.
-                return if direction == Direction::Down { Ok(()) } else { writer.shutdown().await };
+                return if direction == Direction::Down {
+                    Ok(())
+                } else {
+                    writer.shutdown().await
+                };
             }
 
             self.gate.throttle(direction, read).await;
@@ -205,7 +209,10 @@ pub async fn resolve_public(resolver: &Resolver, host: &str, port: u16) -> Resul
         return Err(OpenError::ForbiddenAddress);
     }
 
-    Ok(addresses.into_iter().map(|address| SocketAddr::new(address, port)).collect())
+    Ok(addresses
+        .into_iter()
+        .map(|address| SocketAddr::new(address, port))
+        .collect())
 }
 
 #[cfg(test)]
@@ -275,7 +282,15 @@ mod tests {
         assert_eq!(is_forbidden_target("10.0.2.2".parse().unwrap()), !relaxed);
         assert_eq!(is_forbidden_target("10.0.2.15".parse().unwrap()), !relaxed);
 
-        for ip in ["10.0.3.1", "10.1.2.2", "192.168.1.10", "172.16.0.1", "127.0.0.1", "169.254.169.254", "::1"] {
+        for ip in [
+            "10.0.3.1",
+            "10.1.2.2",
+            "192.168.1.10",
+            "172.16.0.1",
+            "127.0.0.1",
+            "169.254.169.254",
+            "::1",
+        ] {
             assert!(is_forbidden_target(ip.parse().unwrap()), "{ip}");
         }
 
@@ -326,6 +341,9 @@ mod tests {
 
         assert!(early.is_err(), "the target got {early:?} instead of nothing");
         drop(peer);
-        tokio::time::timeout(Duration::from_secs(2), pipe).await.expect("the target's close ends the pipe").unwrap();
+        tokio::time::timeout(Duration::from_secs(2), pipe)
+            .await
+            .expect("the target's close ends the pipe")
+            .unwrap();
     }
 }

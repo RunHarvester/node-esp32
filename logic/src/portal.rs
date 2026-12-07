@@ -71,7 +71,9 @@ fn field(body: &str, name: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stage {
     /// The form, with the reason the last submission was not taken.
-    Form { error: Option<String> },
+    Form {
+        error: Option<String>,
+    },
     Connecting,
     Done,
 }
@@ -128,7 +130,10 @@ pub fn parse_form(body: &str, wifi: bool, lte: bool) -> Result<Form, String> {
         form.apn = field(body, "apn").trim().to_owned();
 
         if !valid_apn(&form.apn) {
-            return Err("The APN is at most 63 letters, digits, dots, dashes or underscores (empty = the SIM's default).".into());
+            return Err(
+                "The APN is at most 63 letters, digits, dots, dashes or underscores (empty = the SIM's default)."
+                    .into(),
+            );
         }
     } else if wifi {
         form.ssid = field(body, "ssid");
@@ -203,7 +208,9 @@ pub fn page(stage: &Stage, networks: &[String], wifi: bool, lte: bool, last: &Ty
 }
 
 fn form(error: Option<&str>, networks: &[String], wifi: bool, lte: bool, last: &Typed) -> String {
-    let error = error.map_or(String::new(), |text| format!("<div class=\"err\">{}</div>", html_escape(text)));
+    let error = error.map_or(String::new(), |text| {
+        format!("<div class=\"err\">{}</div>", html_escape(text))
+    });
     let options: String = networks
         .iter()
         .map(|name| format!("<option value=\"{}\">", html_escape(name)))
@@ -225,7 +232,13 @@ fn form(error: Option<&str>, networks: &[String], wifi: bool, lte: bool, last: &
 
     // With the modem built in, the owner picks the network; the other kind's fields are ignored.
     let (channel, apn) = if lte {
-        let selected = |uplink: Uplink| if last.uplink == uplink.as_str() { " selected" } else { "" };
+        let selected = |uplink: Uplink| {
+            if last.uplink == uplink.as_str() {
+                " selected"
+            } else {
+                ""
+            }
+        };
 
         (
             format!(
@@ -308,10 +321,21 @@ mod tests {
         let ok = parse_form("ssid=Home+Net&password=pass%26word1&month_gb=50&mbit_s=8", true, false).unwrap();
 
         assert_eq!((ok.ssid.as_str(), ok.password.as_str()), ("Home Net", "pass&word1"));
-        assert_eq!(ok.limits, Limits { month_mb: 50_000, rate_kbit: 8000 });
+        assert_eq!(
+            ok.limits,
+            Limits {
+                month_mb: 50_000,
+                rate_kbit: 8000
+            }
+        );
 
         // Empty limits mean "no limit"; an open network has no password.
-        assert_eq!(parse_form("ssid=Cafe&password=&month_gb=&mbit_s=", true, false).unwrap().limits, Limits::default());
+        assert_eq!(
+            parse_form("ssid=Cafe&password=&month_gb=&mbit_s=", true, false)
+                .unwrap()
+                .limits,
+            Limits::default()
+        );
 
         for bad in [
             "ssid=&password=password1",
@@ -328,13 +352,22 @@ mod tests {
         // Without a Wi-Fi choice (QEMU) the network fields are ignored, the limits still count.
         let qemu = parse_form("ssid=&password=x&month_gb=3&mbit_s=2", false, false).unwrap();
 
-        assert_eq!((qemu.ssid.as_str(), qemu.limits.month_mb, qemu.limits.rate_kbit), ("", 3000, 2000));
+        assert_eq!(
+            (qemu.ssid.as_str(), qemu.limits.month_mb, qemu.limits.rate_kbit),
+            ("", 3000, 2000)
+        );
         assert!(parse_form("month_gb=many", false, false).is_err());
 
         // A refused form comes back with what was typed (not the password).
         assert_eq!(
             Typed::from_body("ssid=Home&password=secret12&month_gb=ten&mbit_s=8"),
-            Typed { uplink: String::new(), ssid: "Home".into(), apn: String::new(), month_gb: "ten".into(), mbit_s: "8".into() }
+            Typed {
+                uplink: String::new(),
+                ssid: "Home".into(),
+                apn: String::new(),
+                month_gb: "ten".into(),
+                mbit_s: "8".into()
+            }
         );
     }
 
@@ -344,17 +377,37 @@ mod tests {
     fn the_owner_can_choose_the_lte_modem_when_the_firmware_has_one() {
         let lte = parse_form("uplink=lte&ssid=&apn=internet.mts.ru&month_gb=5&mbit_s=0", true, true).unwrap();
 
-        assert_eq!((lte.uplink, lte.apn.as_str(), lte.ssid.as_str()), (Uplink::Lte, "internet.mts.ru", ""));
+        assert_eq!(
+            (lte.uplink, lte.apn.as_str(), lte.ssid.as_str()),
+            (Uplink::Lte, "internet.mts.ru", "")
+        );
         assert_eq!(lte.limits.month_mb, 5000);
-        assert_eq!(parse_form("uplink=lte", true, true).unwrap().apn, "", "no APN = the SIM's default");
-        assert!(parse_form("uplink=lte&apn=a%22%0D%0AAT%2BCFUN%3D0", true, true).is_err(), "AT injection");
+        assert_eq!(
+            parse_form("uplink=lte", true, true).unwrap().apn,
+            "",
+            "no APN = the SIM's default"
+        );
+        assert!(
+            parse_form("uplink=lte&apn=a%22%0D%0AAT%2BCFUN%3D0", true, true).is_err(),
+            "AT injection"
+        );
 
         // Wi-Fi still needs its network; the LTE fields do not matter then.
         assert!(parse_form("uplink=wifi&ssid=&apn=x", true, true).is_err());
-        assert_eq!(parse_form("uplink=wifi&ssid=Home&apn=%22", true, true).unwrap().uplink, Uplink::Wifi);
-        assert_eq!(parse_form("uplink=lte&ssid=Home", true, false).unwrap().uplink, Uplink::Wifi);
+        assert_eq!(
+            parse_form("uplink=wifi&ssid=Home&apn=%22", true, true).unwrap().uplink,
+            Uplink::Wifi
+        );
+        assert_eq!(
+            parse_form("uplink=lte&ssid=Home", true, false).unwrap().uplink,
+            Uplink::Wifi
+        );
 
-        let typed = Typed { uplink: "lte".into(), apn: "a\"b".into(), ..Typed::initial() };
+        let typed = Typed {
+            uplink: "lte".into(),
+            apn: "a\"b".into(),
+            ..Typed::initial()
+        };
         let with_modem = page(&Stage::Form { error: None }, &[], true, true, &typed);
 
         assert!(with_modem.contains("value=\"lte\" selected") && with_modem.contains("value=\"a&quot;b\""));
@@ -375,18 +428,29 @@ mod tests {
         assert!(password.bytes().all(|b| PASSWORD_ALPHABET.contains(&b)));
         assert!(!password.contains(['0', 'O', '1', 'l', 'I']));
 
-        assert_eq!(wifi_qr("RunHarvester-3FA2", "R8kq2mXwT4"), "WIFI:T:WPA;S:RunHarvester-3FA2;P:R8kq2mXwT4;;");
-        assert_eq!(wifi_qr(r#"a;b,c:d"e\f"#, "p;w"), r#"WIFI:T:WPA;S:a\;b\,c\:d\"e\\f;P:p\;w;;"#);
+        assert_eq!(
+            wifi_qr("RunHarvester-3FA2", "R8kq2mXwT4"),
+            "WIFI:T:WPA;S:RunHarvester-3FA2;P:R8kq2mXwT4;;"
+        );
+        assert_eq!(
+            wifi_qr(r#"a;b,c:d"e\f"#, "p;w"),
+            r#"WIFI:T:WPA;S:a\;b\,c\:d\"e\\f;P:p\;w;;"#
+        );
     }
 
     #[test]
     fn the_page_escapes_what_a_stranger_can_name() {
         let html = page(
-            &Stage::Form { error: Some("<b>bad</b>".into()) },
+            &Stage::Form {
+                error: Some("<b>bad</b>".into()),
+            },
             &["\"><script>alert(1)</script>".into()],
             true,
             false,
-            &Typed { ssid: "x\" onfocus=\"y".into(), ..Typed::initial() },
+            &Typed {
+                ssid: "x\" onfocus=\"y".into(),
+                ..Typed::initial()
+            },
         );
 
         assert!(!html.contains("<script>") && !html.contains("<b>bad") && !html.contains("onfocus=\"y"));

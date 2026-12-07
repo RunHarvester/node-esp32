@@ -46,21 +46,30 @@ pub fn draw_tile<D: DrawTarget<Color = Rgb565>>(target: &mut D, (x, y): (i32, i3
     let radius = size as f32 * TILE_RADIUS;
     let (top, bottom) = (rgb(LOGO_TOP), rgb(LOGO_BOTTOM));
 
-    let _ = target.draw_iter((0..size as usize).flat_map(|row| (0..size as usize).map(move |column| (column, row))).filter_map(
-        |(column, row)| {
-            let distance = round_rect_distance(column as f32 + 0.5, row as f32 + 0.5, centre, centre, radius);
-            let tile = (0.5 - distance).clamp(0.0, 1.0);
+    let _ = target.draw_iter(
+        (0..size as usize)
+            .flat_map(|row| (0..size as usize).map(move |column| (column, row)))
+            .filter_map(|(column, row)| {
+                let distance = round_rect_distance(column as f32 + 0.5, row as f32 + 0.5, centre, centre, radius);
+                let tile = (0.5 - distance).clamp(0.0, 1.0);
 
-            if tile <= 0.0 {
-                return None;
-            }
+                if tile <= 0.0 {
+                    return None;
+                }
 
-            let gradient = mix(bottom, top, (row * 255 / (size as usize - 1).max(1)) as u8);
-            let in_glyph = column >= margin && row >= margin && column < margin + glyph && row < margin + glyph;
-            let covered = if in_glyph { glyph_coverage(column - margin, row - margin, glyph) } else { 0 };
-            let colour = mix(WHITE, gradient, covered as u8);
+                let gradient = mix(bottom, top, (row * 255 / (size as usize - 1).max(1)) as u8);
+                let in_glyph = column >= margin && row >= margin && column < margin + glyph && row < margin + glyph;
+                let covered = if in_glyph {
+                    glyph_coverage(column - margin, row - margin, glyph)
+                } else {
+                    0
+                };
+                let colour = mix(WHITE, gradient, covered as u8);
 
-            Some(Pixel(Point::new(x + column as i32, y + row as i32), mix(colour, bg, (tile * 255.0) as u8)))
-        },
-    ));
+                Some(Pixel(
+                    Point::new(x + column as i32, y + row as i32),
+                    mix(colour, bg, (tile * 255.0) as u8),
+                ))
+            }),
+    );
 }

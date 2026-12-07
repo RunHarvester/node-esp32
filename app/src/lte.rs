@@ -27,7 +27,6 @@ use std::{
 use anyhow::{anyhow, bail, ensure, Context};
 use esp_idf_svc::{
     eventloop::{EspSubscription, EspSystemEventLoop, System},
-    handle::RawHandle,
     hal::{
         delay::TickType,
         gpio::{Gpio1, Gpio10, Gpio11, Gpio12, Gpio2, Output, PinDriver},
@@ -37,6 +36,7 @@ use esp_idf_svc::{
         },
         units::Hertz,
     },
+    handle::RawHandle,
     netif::{EspNetif, EspNetifDriver, IpEvent, NetifStack, PppConfiguration, PppEvent},
     sys::{self, esp},
 };
@@ -66,7 +66,10 @@ pub struct Reading {
     pub dbm: Option<i32>,
 }
 
-static READING: Mutex<Reading> = Mutex::new(Reading { operator: None, dbm: None });
+static READING: Mutex<Reading> = Mutex::new(Reading {
+    operator: None,
+    dbm: None,
+});
 
 pub fn reading() -> Reading {
     READING.lock().expect("reading lock").clone()
@@ -133,7 +136,12 @@ pub struct Slot {
 
 impl Slot {
     pub fn new(parts: Parts, sysloop: EspSystemEventLoop, link: Arc<Notify>) -> Self {
-        Self { parts: Some(parts), modem: None, sysloop, link }
+        Self {
+            parts: Some(parts),
+            modem: None,
+            sysloop,
+            link,
+        }
     }
 
     /// The modem, if it was made already.
@@ -143,7 +151,10 @@ impl Slot {
 
     pub fn modem(&mut self) -> anyhow::Result<&Modem> {
         if self.modem.is_none() {
-            let parts = self.parts.take().ok_or_else(|| anyhow!("the modem driver failed to start earlier; restart the node"))?;
+            let parts = self
+                .parts
+                .take()
+                .ok_or_else(|| anyhow!("the modem driver failed to start earlier; restart the node"))?;
 
             self.modem = Some(Modem::new(parts, self.sysloop.clone(), self.link.clone())?);
         }
@@ -162,7 +173,14 @@ struct Pump {
 
 impl Modem {
     fn new(parts: Parts, sysloop: EspSystemEventLoop, link: Arc<Notify>) -> anyhow::Result<Self> {
-        let Parts { uart, tx, rx, rts, cts, power_key } = parts;
+        let Parts {
+            uart,
+            tx,
+            rx,
+            rts,
+            cts,
+            power_key,
+        } = parts;
 
         // The pins of RTS/CTS are routed now; the flow control itself is switched on once the modem agreed to it.
         let config = Config::new()
@@ -283,7 +301,9 @@ impl Modem {
     pub fn ip(&self) -> String {
         let ppp = self.0.ppp.lock().expect("ppp lock");
 
-        ppp.netif().get_ip_info().map_or_else(|_| "?".to_owned(), |info| info.ip.to_string())
+        ppp.netif()
+            .get_ip_info()
+            .map_or_else(|_| "?".to_owned(), |info| info.ip.to_string())
     }
 
     /// Dials again with the APN of the last bring-up (what the keeper does after a loss).
@@ -305,7 +325,8 @@ impl Modem {
 
         *self.0.state.apn.lock().expect("apn lock") = apn.to_owned();
         self.take_down();
-        self.wake().context("the modem does not answer (power, wiring, antenna?)")?;
+        self.wake()
+            .context("the modem does not answer (power, wiring, antenna?)")?;
         self.register(apn)?;
         self.dial()
     }
@@ -338,42 +359,54 @@ impl Modem {
     }
 
     fn start_pump(&self) -> anyhow::Result<()> {
-        let (stop, pause, idle) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        let (stop, pause, idle) = (
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+        );
         let modem = self.clone();
         let flags = (stop.clone(), pause.clone(), idle.clone());
-        let thread = thread::Builder::new().name("ppp-rx".into()).stack_size(6 * 1024).spawn(move || {
-            let (stop, pause, idle) = flags;
-            let mut buffer = vec![0u8; 1536];
+        let thread = thread::Builder::new()
+            .name("ppp-rx".into())
+            .stack_size(6 * 1024)
+            .spawn(move || {
+                let (stop, pause, idle) = flags;
+                let mut buffer = vec![0u8; 1536];
 
-            while !stop.load(Ordering::Acquire) {
-                if pause.load(Ordering::Acquire) {
-                    idle.store(true, Ordering::Release);
-                    thread::sleep(Duration::from_millis(10));
-                    continue;
-                }
+                while !stop.load(Ordering::Acquire) {
+                    if pause.load(Ordering::Acquire) {
+                        idle.store(true, Ordering::Release);
+                        thread::sleep(Duration::from_millis(10));
+                        continue;
+                    }
 
-                idle.store(false, Ordering::Release);
+                    idle.store(false, Ordering::Release);
 
-                // Wait for the first byte, then take whatever else is already there: no fixed batch latency.
-                match modem.0.uart.read(&mut buffer[..1], TickType::new_millis(100).ticks()) {
-                    Ok(1) => {
-                        let more = modem.0.uart.remaining_read().unwrap_or(0).min(buffer.len() - 1);
-                        let more = modem.0.uart.read(&mut buffer[1..=more], 0).unwrap_or(0);
+                    // Wait for the first byte, then take whatever else is already there: no fixed batch latency.
+                    match modem.0.uart.read(&mut buffer[..1], TickType::new_millis(100).ticks()) {
+                        Ok(1) => {
+                            let more = modem.0.uart.remaining_read().unwrap_or(0).min(buffer.len() - 1);
+                            let more = modem.0.uart.read(&mut buffer[1..=more], 0).unwrap_or(0);
 
-                        if let Err(error) = modem.0.ppp.lock().expect("ppp lock").rx(&buffer[..=more]) {
-                            log::debug!("PPP input refused: {error}");
+                            if let Err(error) = modem.0.ppp.lock().expect("ppp lock").rx(&buffer[..=more]) {
+                                log::debug!("PPP input refused: {error}");
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(error) => {
+                            log::warn!("UART read failed: {error}");
+                            thread::sleep(Duration::from_millis(100));
                         }
                     }
-                    Ok(_) => {}
-                    Err(error) => {
-                        log::warn!("UART read failed: {error}");
-                        thread::sleep(Duration::from_millis(100));
-                    }
                 }
-            }
-        })?;
+            })?;
 
-        *self.0.pump.lock().expect("pump lock") = Some(Pump { stop, pause, idle, thread });
+        *self.0.pump.lock().expect("pump lock") = Some(Pump {
+            stop,
+            pause,
+            idle,
+            thread,
+        });
 
         Ok(())
     }
@@ -552,20 +585,27 @@ impl Modem {
 
         loop {
             let status = |command: &str, tag: &str| {
-                self.at_ok(command, Duration::from_secs(3)).ok().and_then(|text| lte::parse_registration(&text, tag))
+                self.at_ok(command, Duration::from_secs(3))
+                    .ok()
+                    .and_then(|text| lte::parse_registration(&text, tag))
             };
             // LTE first; a 2G registration (the A7670E falls back to GSM) counts as well.
             let lte_state = status("AT+CEREG?", "+CEREG:");
             let state = if lte_state.is_some_and(Registration::is_registered) {
                 lte_state
             } else {
-                status("AT+CREG?", "+CREG:").filter(|state| state.is_registered()).or(lte_state)
+                status("AT+CREG?", "+CREG:")
+                    .filter(|state| state.is_registered())
+                    .or(lte_state)
             };
 
             match state {
                 Some(state) if state.is_registered() => break,
                 Some(Registration::Denied) => bail!("the network refused the registration"),
-                _ if started.elapsed() >= REGISTER_WITHIN => bail!("not registered on a network within {} s (coverage?)", REGISTER_WITHIN.as_secs()),
+                _ if started.elapsed() >= REGISTER_WITHIN => bail!(
+                    "not registered on a network within {} s (coverage?)",
+                    REGISTER_WITHIN.as_secs()
+                ),
                 _ => thread::sleep(Duration::from_secs(2)),
             }
         }
@@ -587,7 +627,10 @@ impl Modem {
             .ok()
             .and_then(|text| lte::parse_csq(&text))
             .map(lte::Signal::dbm);
-        let operator = self.at_ok("AT+COPS?", Duration::from_secs(3)).ok().and_then(|text| lte::parse_cops(&text));
+        let operator = self
+            .at_ok("AT+COPS?", Duration::from_secs(3))
+            .ok()
+            .and_then(|text| lte::parse_cops(&text));
         let mut reading = READING.lock().expect("reading lock");
 
         reading.dbm = signal;
@@ -638,10 +681,21 @@ impl Modem {
 
             dns.ip.type_ = sys::ESP_IPADDR_TYPE_V4 as u8;
             dns.ip.u_addr.ip4.addr = u32::from_le_bytes([1, 1, 1, 1]);
-            esp!(unsafe { sys::esp_netif_set_dns_info(ppp.netif().handle(), sys::esp_netif_dns_type_t_ESP_NETIF_DNS_MAIN, &mut dns) })?;
+            esp!(unsafe {
+                sys::esp_netif_set_dns_info(
+                    ppp.netif().handle(),
+                    sys::esp_netif_dns_type_t_ESP_NETIF_DNS_MAIN,
+                    &mut dns,
+                )
+            })?;
         }
 
-        log::info!("LTE: PPP up, address {}", ppp.netif().get_ip_info().map_or_else(|_| "?".to_owned(), |info| info.ip.to_string()));
+        log::info!(
+            "LTE: PPP up, address {}",
+            ppp.netif()
+                .get_ip_info()
+                .map_or_else(|_| "?".to_owned(), |info| info.ip.to_string())
+        );
 
         Ok(())
     }
@@ -666,7 +720,14 @@ impl Modem {
     }
 
     fn measure(&self) -> anyhow::Result<()> {
-        let pump_idle = || self.0.pump.lock().expect("pump lock").as_ref().map(|pump| (pump.pause.clone(), pump.idle.clone()));
+        let pump_idle = || {
+            self.0
+                .pump
+                .lock()
+                .expect("pump lock")
+                .as_ref()
+                .map(|pump| (pump.pause.clone(), pump.idle.clone()))
+        };
         let (pause, idle) = pump_idle().ok_or_else(|| anyhow!("no PPP pump"))?;
 
         // Packets in these seconds are dropped (TCP sends them again); the pump stops reading.

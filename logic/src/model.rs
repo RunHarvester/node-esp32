@@ -31,7 +31,10 @@ pub enum Status {
     /// The tunnel stays up; every open is refused as unavailable until the reason clears.
     Paused(PauseReason),
     /// The next attempt is scheduled in `retry_in`.
-    GatewayUnreachable { attempt: u32, retry_in: Duration },
+    GatewayUnreachable {
+        attempt: u32,
+        retry_in: Duration,
+    },
     /// Revoked in the dashboard: the sign-in and the device key are gone, the device waits for a new pairing.
     Revoked,
     /// The gateway refuses this version; an update check was requested.

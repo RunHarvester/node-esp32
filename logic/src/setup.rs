@@ -97,7 +97,10 @@ mod tests {
             Form {
                 ssid: "Home".into(),
                 password: self.attempts[0].0.into(),
-                limits: Limits { month_mb: 50_000, rate_kbit: 8000 },
+                limits: Limits {
+                    month_mb: 50_000,
+                    rate_kbit: 8000,
+                },
                 ..Default::default()
             }
         }
@@ -124,7 +127,11 @@ mod tests {
         let (name, password) = access_point(&store, mac, || 7).unwrap();
 
         assert_eq!(name, "RunHarvester-3FA2");
-        assert_eq!(access_point(&store, mac, || 99).unwrap().1, password, "same password after a restart");
+        assert_eq!(
+            access_point(&store, mac, || 99).unwrap().1,
+            password,
+            "same password after a restart"
+        );
 
         let mut owner = Owner {
             attempts: VecDeque::from([("wrong-pass", false), ("also-wrong", false), ("right-pass", true)]),
@@ -140,9 +147,18 @@ mod tests {
         assert!(owner.done);
         assert_eq!(store.get(WIFI_SSID).unwrap().as_deref(), Some("Home"));
         assert_eq!(store.get(WIFI_PASS).unwrap().as_deref(), Some("right-pass"));
-        assert_eq!(Limits::load(&store), Limits { month_mb: 50_000, rate_kbit: 8000 });
+        assert_eq!(
+            Limits::load(&store),
+            Limits {
+                month_mb: 50_000,
+                rate_kbit: 8000
+            }
+        );
         assert!(store.get(SETUP_DONE).unwrap().is_some());
-        assert!(store.get(AP_PASS).unwrap().is_none(), "the access point password is gone with the setup");
+        assert!(
+            store.get(AP_PASS).unwrap().is_none(),
+            "the access point password is gone with the setup"
+        );
         assert_eq!(Uplink::load(&store), Uplink::Wifi);
     }
 
@@ -156,7 +172,11 @@ mod tests {
 
         impl Device for Modem {
             fn wait_form(&mut self, _: Option<&str>) -> Form {
-                Form { uplink: Uplink::Lte, apn: "internet".into(), ..Default::default() }
+                Form {
+                    uplink: Uplink::Lte,
+                    apn: "internet".into(),
+                    ..Default::default()
+                }
             }
 
             fn join(&mut self, form: &Form) -> std::result::Result<(), String> {

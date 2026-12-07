@@ -111,7 +111,8 @@ impl<S: Store, A: Api> Account<S, A> {
 
         let key = NodeKey::generate();
 
-        self.store.set(DEVICE_KEY, &URL_SAFE_NO_PAD.encode(key.secret_bytes()))?;
+        self.store
+            .set(DEVICE_KEY, &URL_SAFE_NO_PAD.encode(key.secret_bytes()))?;
 
         Ok(key)
     }
@@ -242,7 +243,11 @@ mod tests {
         }
     }
 
-    type Fixture = (Account<Arc<MemoryStore>, FakeApi>, Arc<MemoryStore>, Rc<RefCell<FakeServer>>);
+    type Fixture = (
+        Account<Arc<MemoryStore>, FakeApi>,
+        Arc<MemoryStore>,
+        Rc<RefCell<FakeServer>>,
+    );
 
     fn account(refresh: &str) -> Fixture {
         let server = Rc::new(RefCell::new(FakeServer {
@@ -272,7 +277,10 @@ mod tests {
 
         *store.fail_writes.lock().unwrap() = true;
         let unsaved = Account::new(store.clone(), FakeApi(server.clone()));
-        assert!(matches!(unsaved.gateway_config(), Err(Error::Store(_))), "no API call on an unsaved rotation");
+        assert!(
+            matches!(unsaved.gateway_config(), Err(Error::Store(_))),
+            "no API call on an unsaved rotation"
+        );
         assert_eq!(server.borrow().config_calls, 0);
     }
 

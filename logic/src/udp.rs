@@ -490,10 +490,7 @@ mod tests {
     #[test]
     fn the_c3_offers_no_udp_and_the_s3_offers_four_associations() {
         assert!(UdpLimits::S3.offered());
-        assert!(
-            !UdpLimits::C3.offered(),
-            "no measurement on the C3 yet, TCP only"
-        );
+        assert!(!UdpLimits::C3.offered(), "no measurement on the C3 yet, TCP only");
         assert_eq!(UdpLimits::BUILD, UdpLimits::S3, "host tests build for the S3 limits");
     }
 

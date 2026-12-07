@@ -50,7 +50,11 @@ impl Frame {
 pub fn dim_pixels(src: &[u16], out: &mut [u16], percent: u32) {
     for (out, pixel) in out.iter_mut().zip(src) {
         let scale = |value: u32| value * percent / 100;
-        let (r, g, b) = (u32::from(pixel >> 11), u32::from((pixel >> 5) & 0x3f), u32::from(pixel & 0x1f));
+        let (r, g, b) = (
+            u32::from(pixel >> 11),
+            u32::from((pixel >> 5) & 0x3f),
+            u32::from(pixel & 0x1f),
+        );
 
         *out = ((scale(r) << 11) | (scale(g) << 5) | scale(b)) as u16;
     }
@@ -104,11 +108,15 @@ fn paint<D: DrawTarget<Color = Rgb565>>(
     bg: Rgb565,
     distance: impl Fn(f32, f32) -> f32,
 ) {
-    let _ = target.draw_iter((y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter_map(|(x, y)| {
-        let coverage = (0.5 - distance(x as f32 + 0.5, y as f32 + 0.5)).clamp(0.0, 1.0);
+    let _ = target.draw_iter(
+        (y0..y1)
+            .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+            .filter_map(|(x, y)| {
+                let coverage = (0.5 - distance(x as f32 + 0.5, y as f32 + 0.5)).clamp(0.0, 1.0);
 
-        (coverage > 0.0).then(|| Pixel(Point::new(x, y), mix(color, bg, (coverage * 255.0) as u8)))
-    }));
+                (coverage > 0.0).then(|| Pixel(Point::new(x, y), mix(color, bg, (coverage * 255.0) as u8)))
+            }),
+    );
 }
 
 /// Distance to the rounded rectangle with the given centre, half sizes and corner radius.
@@ -152,16 +160,32 @@ pub fn card<D: DrawTarget<Color = Rgb565>>(
     parent: Rgb565,
 ) {
     round_rect(target, (x, y, w, h), radius, border, parent);
-    round_rect(target, (x + 1, y + 1, w - 2, h - 2), radius.saturating_sub(1), fill, border);
+    round_rect(
+        target,
+        (x + 1, y + 1, w - 2, h - 2),
+        radius.saturating_sub(1),
+        fill,
+        border,
+    );
 }
 
-pub fn disc<D: DrawTarget<Color = Rgb565>>(target: &mut D, (cx, cy): (f32, f32), radius: f32, color: Rgb565, bg: Rgb565) {
+pub fn disc<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    (cx, cy): (f32, f32),
+    radius: f32,
+    color: Rgb565,
+    bg: Rgb565,
+) {
     let reach = radius.ceil() as i32 + 1;
     let (ix, iy) = (cx as i32, cy as i32);
 
-    paint(target, (ix - reach, iy - reach, ix + reach + 1, iy + reach + 1), color, bg, |px, py| {
-        (px - cx).hypot(py - cy) - radius
-    });
+    paint(
+        target,
+        (ix - reach, iy - reach, ix + reach + 1, iy + reach + 1),
+        color,
+        bg,
+        |px, py| (px - cx).hypot(py - cy) - radius,
+    );
 }
 
 pub fn ring<D: DrawTarget<Color = Rgb565>>(
@@ -175,9 +199,13 @@ pub fn ring<D: DrawTarget<Color = Rgb565>>(
     let reach = (radius + thickness).ceil() as i32 + 1;
     let (ix, iy) = (cx as i32, cy as i32);
 
-    paint(target, (ix - reach, iy - reach, ix + reach + 1, iy + reach + 1), color, bg, |px, py| {
-        ((px - cx).hypot(py - cy) - radius).abs() - thickness / 2.0
-    });
+    paint(
+        target,
+        (ix - reach, iy - reach, ix + reach + 1, iy + reach + 1),
+        color,
+        bg,
+        |px, py| ((px - cx).hypot(py - cy) - radius).abs() - thickness / 2.0,
+    );
 }
 
 /// A stroke with round ends.
@@ -207,11 +235,23 @@ pub fn text_width(text: &str, font: &MonoFont) -> i32 {
 }
 
 /// `text` with its top-left corner at (x, y).
-pub fn text<D: DrawTarget<Color = Rgb565>>(target: &mut D, text: &str, (x, y): (i32, i32), font: &MonoFont, color: Rgb565) {
+pub fn text<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    text: &str,
+    (x, y): (i32, i32),
+    font: &MonoFont,
+    color: Rgb565,
+) {
     let _ = Text::with_baseline(text, Point::new(x, y), MonoTextStyle::new(font, color), Baseline::Top).draw(target);
 }
 
-pub fn text_right<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &str, (right, y): (i32, i32), font: &MonoFont, color: Rgb565) {
+pub fn text_right<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    s: &str,
+    (right, y): (i32, i32),
+    font: &MonoFont,
+    color: Rgb565,
+) {
     text(target, s, (right - text_width(s, font), y), font, color);
 }
 
@@ -231,5 +271,9 @@ pub fn shorten_middle(s: &str, max: usize) -> String {
     let tail = (max - 2) / 2;
     let head = max - 2 - tail;
 
-    format!("{}..{}", chars[..head].iter().collect::<String>(), chars[chars.len() - tail..].iter().collect::<String>())
+    format!(
+        "{}..{}",
+        chars[..head].iter().collect::<String>(),
+        chars[chars.len() - tail..].iter().collect::<String>()
+    )
 }

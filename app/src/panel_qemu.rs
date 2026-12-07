@@ -68,12 +68,23 @@ impl Panel {
                 continue;
             }
 
-            dim_pixels(&frame.pixels()[range.clone()], &mut self.strip[..rows * width], percent.min(100));
+            dim_pixels(
+                &frame.pixels()[range.clone()],
+                &mut self.strip[..rows * width],
+                percent.min(100),
+            );
             self.shown[range.clone()].copy_from_slice(&frame.pixels()[range]);
 
             // Returns when the emulated panel has taken the strip.
             esp!(unsafe {
-                sys::esp_lcd_panel_draw_bitmap(self.handle, 0, top as i32, WIDTH as i32, (top + rows) as i32, self.strip.as_ptr() as *const _)
+                sys::esp_lcd_panel_draw_bitmap(
+                    self.handle,
+                    0,
+                    top as i32,
+                    WIDTH as i32,
+                    (top + rows) as i32,
+                    self.strip.as_ptr() as *const _,
+                )
             })?;
         }
 

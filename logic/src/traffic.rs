@@ -92,7 +92,11 @@ fn month_from_days(days: i64) -> (i64, u32) {
     let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_index = (5 * day_of_year + 2) / 153;
-    let month = if month_index < 10 { month_index + 3 } else { month_index - 9 } as u32;
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    } as u32;
     let year = year_of_era as i64 + era * 400;
 
     (if month <= 2 { year + 1 } else { year }, month)
@@ -329,7 +333,9 @@ mod tests {
         let mut budget = Budget::load(&store, first, start);
 
         for second in 1..=3_600 {
-            budget.record(first + second, 600_000, start + Duration::from_secs(second)).unwrap();
+            budget
+                .record(first + second, 600_000, start + Duration::from_secs(second))
+                .unwrap();
         }
 
         let busy = store.writes.get();
@@ -338,7 +344,9 @@ mod tests {
 
         // Idle: nothing is left unsaved after the minute, and then nothing is written at all.
         for second in 3_601..=4_800 {
-            budget.record(first + second, 0, start + Duration::from_secs(second)).unwrap();
+            budget
+                .record(first + second, 0, start + Duration::from_secs(second))
+                .unwrap();
         }
 
         assert!(store.writes.get() <= busy + 1);
@@ -346,7 +354,9 @@ mod tests {
         let idle = store.writes.get();
 
         for second in 4_801..=6_000 {
-            budget.record(first + second, 0, start + Duration::from_secs(second)).unwrap();
+            budget
+                .record(first + second, 0, start + Duration::from_secs(second))
+                .unwrap();
         }
 
         assert_eq!(store.writes.get(), idle);

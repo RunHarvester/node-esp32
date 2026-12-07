@@ -4,12 +4,7 @@ use std::time::{Duration, Instant};
 
 use tokio::time::MissedTickBehavior;
 
-use crate::{
-    model::Tick,
-    store::Store,
-    supervisor::Shared,
-    traffic::Budget,
-};
+use crate::{model::Tick, store::Store, supervisor::Shared, traffic::Budget};
 
 const TICK: Duration = Duration::from_secs(1);
 

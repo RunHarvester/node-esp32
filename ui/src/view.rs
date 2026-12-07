@@ -50,10 +50,21 @@ pub enum Page {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Scene {
     /// Logo with a pulse (`phase` 0..1) and a line saying what the node is doing.
-    Boot { phase: f32, step: String },
-    Main { snapshot: Snapshot, device: DeviceInfo },
-    Service { snapshot: Snapshot, device: DeviceInfo },
-    Revoked { left_secs: u64 },
+    Boot {
+        phase: f32,
+        step: String,
+    },
+    Main {
+        snapshot: Snapshot,
+        device: DeviceInfo,
+    },
+    Service {
+        snapshot: Snapshot,
+        device: DeviceInfo,
+    },
+    Revoked {
+        left_secs: u64,
+    },
     UpdateRequired,
     /// `None`: the device flow has not given a code yet.
     Pairing(Option<Pairing>),
@@ -128,7 +139,10 @@ mod tests {
     use super::*;
 
     fn main_scene(uptime_secs: u64, connections: usize, internal_free: usize) -> Scene {
-        let Scene::Main { mut snapshot, mut device } = crate::demo::gallery()
+        let Scene::Main {
+            mut snapshot,
+            mut device,
+        } = crate::demo::gallery()
             .into_iter()
             .find_map(|shot| matches!(shot.scene, Scene::Main { .. }).then_some(shot.scene))
             .expect("a main scene in the gallery")
@@ -161,7 +175,10 @@ mod tests {
 
         assert!(!service(100_000).shows_same(&service(90_000)));
         // The boot pulse moves every frame.
-        let boot = |phase| Scene::Boot { phase, step: "x".to_owned() };
+        let boot = |phase| Scene::Boot {
+            phase,
+            step: "x".to_owned(),
+        };
 
         assert!(!boot(0.1).shows_same(&boot(0.2)));
     }

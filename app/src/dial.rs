@@ -86,11 +86,15 @@ impl Socket for TokioSocket {
 
 impl PollableSocket for TokioSocket {
     fn poll_readable(&self, cx: &mut Context) -> Poll<Result<(), EspError>> {
-        self.poll_ready(Interest::READABLE, &self.reading, cx, |stream, cx| stream.poll_read_ready(cx))
+        self.poll_ready(Interest::READABLE, &self.reading, cx, |stream, cx| {
+            stream.poll_read_ready(cx)
+        })
     }
 
     fn poll_writable(&self, cx: &mut Context) -> Poll<Result<(), EspError>> {
-        self.poll_ready(Interest::WRITABLE, &self.writing, cx, |stream, cx| stream.poll_write_ready(cx))
+        self.poll_ready(Interest::WRITABLE, &self.writing, cx, |stream, cx| {
+            stream.poll_write_ready(cx)
+        })
     }
 }
 
@@ -125,7 +129,11 @@ impl AsyncWrite for TlsIo {
     /// the count true; callers always retry starting with the same bytes.
     fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
         let this = &mut *self;
-        let len = if this.retry_len > 0 { this.retry_len.min(buf.len()) } else { buf.len().min(TLS_RECORD) };
+        let len = if this.retry_len > 0 {
+            this.retry_len.min(buf.len())
+        } else {
+            buf.len().min(TLS_RECORD)
+        };
         let result = Pin::new(&mut this.tls).poll_write(cx, &buf[..len]);
 
         this.retry_len = if result.is_pending() { len } else { 0 };

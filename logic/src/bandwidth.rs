@@ -69,7 +69,9 @@ impl Bandwidth {
             .lock()
             .expect("bandwidth lock")
             .as_mut()
-            .map_or(Duration::ZERO, |(_, bucket)| bucket.reserve(bytes as u64, Instant::now()));
+            .map_or(Duration::ZERO, |(_, bucket)| {
+                bucket.reserve(bytes as u64, Instant::now())
+            });
 
         if !wait.is_zero() {
             tokio::time::sleep(wait).await;
@@ -88,7 +90,11 @@ mod tests {
         let start = Instant::now();
         let mut bucket = TokenBucket::new(RATE, start);
 
-        assert_eq!(bucket.reserve(RATE, start), Duration::ZERO, "one second of burst is free");
+        assert_eq!(
+            bucket.reserve(RATE, start),
+            Duration::ZERO,
+            "one second of burst is free"
+        );
         assert_eq!(bucket.reserve(RATE / 2, start), Duration::from_millis(500));
         assert_eq!(
             bucket.reserve(RATE / 2, start + Duration::from_millis(500)),

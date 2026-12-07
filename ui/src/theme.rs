@@ -4,7 +4,11 @@
 use embedded_graphics::pixelcolor::{Rgb565, Rgb888};
 
 pub const fn rgb(hex: u32) -> Rgb565 {
-    Rgb565::new(((hex >> 19) & 0x1f) as u8, ((hex >> 10) & 0x3f) as u8, ((hex >> 3) & 0x1f) as u8)
+    Rgb565::new(
+        ((hex >> 19) & 0x1f) as u8,
+        ((hex >> 10) & 0x3f) as u8,
+        ((hex >> 3) & 0x1f) as u8,
+    )
 }
 
 pub const CANVAS: Rgb565 = rgb(0x0a0e14);

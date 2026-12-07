@@ -42,7 +42,10 @@ fn chip_temp() -> Option<i32> {
         let mut handle: sys::temperature_sensor_handle_t = std::ptr::null_mut();
 
         // SAFETY: installs and enables the sensor once; the handle stays valid for the life of the program.
-        let ready = unsafe { sys::temperature_sensor_install(&config, &mut handle) == sys::ESP_OK && sys::temperature_sensor_enable(handle) == sys::ESP_OK };
+        let ready = unsafe {
+            sys::temperature_sensor_install(&config, &mut handle) == sys::ESP_OK
+                && sys::temperature_sensor_enable(handle) == sys::ESP_OK
+        };
 
         if !ready {
             log::warn!("chip temperature sensor unavailable");
@@ -53,7 +56,8 @@ fn chip_temp() -> Option<i32> {
     let mut celsius = 0.0f32;
 
     // SAFETY: the handle is installed and enabled above.
-    (unsafe { sys::temperature_sensor_get_celsius(handle, &mut celsius) } == sys::ESP_OK).then(|| celsius.round() as i32)
+    (unsafe { sys::temperature_sensor_get_celsius(handle, &mut celsius) } == sys::ESP_OK)
+        .then(|| celsius.round() as i32)
 }
 
 #[cfg(feature = "qemu")]
@@ -67,7 +71,11 @@ fn link(store: &impl Store) -> (Option<String>, Option<i32>, bool) {
     if rh_fw_logic::lte::Uplink::load(store) == rh_fw_logic::lte::Uplink::Lte {
         let reading = crate::lte::reading();
 
-        return (Some(reading.operator.unwrap_or_else(|| "LTE".to_owned())), reading.dbm, true);
+        return (
+            Some(reading.operator.unwrap_or_else(|| "LTE".to_owned())),
+            reading.dbm,
+            true,
+        );
     }
 
     (network(store), rssi(), false)
@@ -104,9 +112,9 @@ pub fn reset_reason() -> &'static str {
         sys::esp_reset_reason_t_ESP_RST_EXT => "External",
         sys::esp_reset_reason_t_ESP_RST_SW => "Software",
         sys::esp_reset_reason_t_ESP_RST_PANIC => "Panic",
-        sys::esp_reset_reason_t_ESP_RST_INT_WDT | sys::esp_reset_reason_t_ESP_RST_TASK_WDT | sys::esp_reset_reason_t_ESP_RST_WDT => {
-            "Watchdog"
-        }
+        sys::esp_reset_reason_t_ESP_RST_INT_WDT
+        | sys::esp_reset_reason_t_ESP_RST_TASK_WDT
+        | sys::esp_reset_reason_t_ESP_RST_WDT => "Watchdog",
         sys::esp_reset_reason_t_ESP_RST_DEEPSLEEP => "Deep sleep",
         sys::esp_reset_reason_t_ESP_RST_BROWNOUT => "Brownout",
         _ => "Unknown",

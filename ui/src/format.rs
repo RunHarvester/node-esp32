@@ -65,7 +65,9 @@ pub fn format_duration(secs: u64) -> String {
 
 /// "Dec 1" for a Unix time (UTC): the day the traffic limit lifts.
 pub fn format_month_day(unix: u64) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
 
     // Days since 1970-01-01 -> civil date (Howard Hinnant's algorithm).
     let z = (unix / 86_400) as i64 + 719_468;

@@ -1,8 +1,16 @@
 //! The screens, 320 x 170 landscape (the board stands on its long side), drawn into any RGB565 `DrawTarget`. Texts are English like the desktop
 //! app; a state is always named in words, never by colour alone. Fonts: ProFont (readable on a 1.9" panel).
 
-use embedded_graphics::{mono_font::MonoFont, pixelcolor::Rgb565, prelude::*, primitives::{Primitive, PrimitiveStyle, Triangle}};
-use profont::{PROFONT_10_POINT as P10, PROFONT_12_POINT as P12, PROFONT_14_POINT as P14, PROFONT_18_POINT as P18, PROFONT_9_POINT as P9};
+use embedded_graphics::{
+    mono_font::MonoFont,
+    pixelcolor::Rgb565,
+    prelude::*,
+    primitives::{Primitive, PrimitiveStyle, Triangle},
+};
+use profont::{
+    PROFONT_10_POINT as P10, PROFONT_12_POINT as P12, PROFONT_14_POINT as P14, PROFONT_18_POINT as P18,
+    PROFONT_9_POINT as P9,
+};
 use qrcodegen::{QrCode, QrCodeEcc};
 use rh_fw_logic::{
     lte,
@@ -12,10 +20,14 @@ use rh_fw_logic::{
 use crate::{
     format::{format_bytes, format_duration, format_megabits, format_month_day, format_usage},
     gfx::{
-        card, disc, fill_rect, ring, round_rect, segment, shorten_middle, text, text_centered, text_right, HEIGHT, WIDTH,
+        card, disc, fill_rect, ring, round_rect, segment, shorten_middle, text, text_centered, text_right, HEIGHT,
+        WIDTH,
     },
     logo,
-    theme::{mix, rgb, Tone, ACCENT, BORDER, BRAND, CANVAS, CHART_DOWN, CHART_UP, ERR, ERR_SOLID, OK, RAISED, SURFACE, TEXT, TEXT_2, TEXT_3, TEXT_OFF, WARN, WHITE},
+    theme::{
+        mix, rgb, Tone, ACCENT, BORDER, BRAND, CANVAS, CHART_DOWN, CHART_UP, ERR, ERR_SOLID, OK, RAISED, SURFACE, TEXT,
+        TEXT_2, TEXT_3, TEXT_OFF, WARN, WHITE,
+    },
     view::{AccessPoint, DeviceInfo, Pairing, Scene, REVOKED_SECS},
 };
 
@@ -55,7 +67,13 @@ fn header<D: DrawTarget<Color = Rgb565>>(target: &mut D, rssi: Option<i32>, cell
     text(target, "RunHarvester", (M + 27, 8), &P12, TEXT);
 
     if let Some(celsius) = chip_temp {
-        text_right(target, &format!("{celsius}°C"), (WIDTH as i32 - M - 18, 9), &P10, TEXT_2);
+        text_right(
+            target,
+            &format!("{celsius}°C"),
+            (WIDTH as i32 - M - 18, 9),
+            &P10,
+            TEXT_2,
+        );
     }
 
     if let Some(rssi) = rssi {
@@ -92,9 +110,11 @@ fn plate(status: &Status) -> (&'static str, String, Tone) {
         Status::Online => ("ONLINE", "Tunnel is open".to_owned(), Tone::Live),
         Status::Connecting => ("CONNECTING", "Opening a secure tunnel".to_owned(), Tone::Info),
         Status::Paused(PauseReason::Manual) => ("PAUSED", "Hold right to resume".to_owned(), Tone::Warn),
-        Status::Paused(PauseReason::TrafficLimit { resume_at_unix }) => {
-            ("LIMIT REACHED", format!("Resumes {} (UTC)", format_month_day(*resume_at_unix)), Tone::Warn)
-        }
+        Status::Paused(PauseReason::TrafficLimit { resume_at_unix }) => (
+            "LIMIT REACHED",
+            format!("Resumes {} (UTC)", format_month_day(*resume_at_unix)),
+            Tone::Warn,
+        ),
         Status::GatewayUnreachable { attempt, retry_in } => (
             "RECONNECTING",
             format!("Retry #{attempt} in {} s", retry_in.as_secs()),
@@ -136,7 +156,15 @@ fn main_screen<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, devi
     match &s.exit {
         Some(exit) => {
             round_rect(target, (RIGHT_X + 6, 35, 26, 16), 4, RAISED, SURFACE);
-            text_centered_in(target, exit.country.as_deref().unwrap_or("??"), RIGHT_X + 6, 26, 37, &P9, TEXT_2);
+            text_centered_in(
+                target,
+                exit.country.as_deref().unwrap_or("??"),
+                RIGHT_X + 6,
+                26,
+                37,
+                &P9,
+                TEXT_2,
+            );
             // 15 characters fit the row: an IPv6 address is cut in the middle.
             text(target, &shorten_middle(&exit.ip, 15), (RIGHT_X + 38, 36), &P10, TEXT);
         }
@@ -161,7 +189,13 @@ fn main_screen<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, devi
     let (left, right) = (RIGHT_X + 10, RIGHT_X + RIGHT_W as i32 - 10);
 
     text(target, "Connections", (left, 83), &P9, TEXT_3);
-    text_right(target, &format!("{}/{}", s.connections, s.max_connections), (right, 82), &P10, TEXT);
+    text_right(
+        target,
+        &format!("{}/{}", s.connections, s.max_connections),
+        (right, 82),
+        &P10,
+        TEXT,
+    );
 
     let slots = s.max_connections.max(1);
     let step = (right - left + 1) / slots as i32;
@@ -169,7 +203,14 @@ fn main_screen<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, devi
     for slot in 0..slots {
         let lit = slot < s.connections;
 
-        fill_rect(target, left + slot as i32 * step, 98, (step - 1).max(1) as u32, 5, if lit { OK } else { BORDER });
+        fill_rect(
+            target,
+            left + slot as i32 * step,
+            98,
+            (step - 1).max(1) as u32,
+            5,
+            if lit { OK } else { BORDER },
+        );
     }
 
     let month = match s.month_limit_bytes {
@@ -192,8 +233,22 @@ fn main_screen<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, devi
     }
 }
 
-fn text_centered_in<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &str, x: i32, width: i32, y: i32, font: &MonoFont, color: Rgb565) {
-    text(target, s, (x + (width - crate::gfx::text_width(s, font)) / 2, y), font, color);
+fn text_centered_in<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    s: &str,
+    x: i32,
+    width: i32,
+    y: i32,
+    font: &MonoFont,
+    color: Rgb565,
+) {
+    text(
+        target,
+        s,
+        (x + (width - crate::gfx::text_width(s, font)) / 2, y),
+        font,
+        color,
+    );
 }
 
 /// Last 60 s of speed on one shared scale (never below 1 Mbit/s, like the desktop chart): download as bars, upload as
@@ -215,13 +270,23 @@ fn chart<D: DrawTarget<Color = Rgb565>>(target: &mut D, (x, y, w, h): (i32, i32,
         let (left, right) = (slot_x(first + i), slot_x(first + i + 1));
 
         if height > 0 {
-            fill_rect(target, left, y + h as i32 - 2 - height as i32, (right - left).max(1) as u32, height, bar);
+            fill_rect(
+                target,
+                left,
+                y + h as i32 - 2 - height as i32,
+                (right - left).max(1) as u32,
+                height,
+                bar,
+            );
         }
     }
 
     let first_up = SLOTS - up.len().min(SLOTS);
     let point = |i: usize, value: u64| {
-        ((slot_x(first_up + i) + slot_x(first_up + i + 1)) as f32 / 2.0, y as f32 + h as f32 - 2.0 - value as f32 / top * inner)
+        (
+            (slot_x(first_up + i) + slot_x(first_up + i + 1)) as f32 / 2.0,
+            y as f32 + h as f32 - 2.0 - value as f32 / top * inner,
+        )
     };
     let line_bg = mix(bar, SUNKEN, 128);
     let mut previous = None;
@@ -245,8 +310,17 @@ fn service<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, device: 
     let dash = || "-".to_owned();
     let rows = [
         ("Firmware", shorten_middle(&format!("v{}", device.version), 12)),
-        ("Node ID", device.node_id.as_deref().map_or_else(dash, |id| shorten_middle(id, 12))),
-        (if device.cellular { "Operator" } else { "Network" }, device.network.as_deref().map_or_else(dash, |name| shorten_middle(name, 12))),
+        (
+            "Node ID",
+            device.node_id.as_deref().map_or_else(dash, |id| shorten_middle(id, 12)),
+        ),
+        (
+            if device.cellular { "Operator" } else { "Network" },
+            device
+                .network
+                .as_deref()
+                .map_or_else(dash, |name| shorten_middle(name, 12)),
+        ),
         ("Signal", device.rssi.map_or_else(dash, |rssi| format!("{rssi} dBm"))),
         ("RAM free", format_bytes(device.internal_free as u64)),
         ("PSRAM free", format_bytes(device.psram_free as u64)),
@@ -256,7 +330,14 @@ fn service<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, device: 
 
     const ROWS_W: u32 = 196;
 
-    card(target, (M, 44, ROWS_W, rows.len() as u32 * 14 + 10), RADIUS, SURFACE, BORDER, CANVAS);
+    card(
+        target,
+        (M, 44, ROWS_W, rows.len() as u32 * 14 + 10),
+        RADIUS,
+        SURFACE,
+        BORDER,
+        CANVAS,
+    );
 
     for (i, (label, value)) in rows.iter().enumerate() {
         let y = 50 + i as i32 * 14;
@@ -267,11 +348,22 @@ fn service<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, device: 
 
     let keys_x = M + ROWS_W as i32 + 6;
 
-    card(target, (keys_x, 44, WIDTH - keys_x as u32 - M as u32, 122), RADIUS, SURFACE, BORDER, CANVAS);
+    card(
+        target,
+        (keys_x, 44, WIDTH - keys_x as u32 - M as u32, 122),
+        RADIUS,
+        SURFACE,
+        BORDER,
+        CANVAS,
+    );
 
-    for (i, (keys, action)) in [("Press", "next screen"), ("Hold right", "pause"), ("Both 10s", "factory reset")]
-        .iter()
-        .enumerate()
+    for (i, (keys, action)) in [
+        ("Press", "next screen"),
+        ("Hold right", "pause"),
+        ("Both 10s", "factory reset"),
+    ]
+    .iter()
+    .enumerate()
     {
         let y = 54 + i as i32 * 38;
 
@@ -281,7 +373,13 @@ fn service<D: DrawTarget<Color = Rgb565>>(target: &mut D, s: &Snapshot, device: 
 }
 
 /// A big disc with a glyph, the title and a few lines of explanation: the shape of the full-screen states.
-fn notice<D: DrawTarget<Color = Rgb565>>(target: &mut D, disc_color: Rgb565, title: &str, title_color: Rgb565, lines: &[&str]) {
+fn notice<D: DrawTarget<Color = Rgb565>>(
+    target: &mut D,
+    disc_color: Rgb565,
+    title: &str,
+    title_color: Rgb565,
+    lines: &[&str],
+) {
     background(target);
     header(target, None, false, None);
     disc(target, NOTICE_CENTRE, 34.0, mix(disc_color, CANVAS, 50), CANVAS);
@@ -306,15 +404,35 @@ fn revoked<D: DrawTarget<Color = Rgb565>>(target: &mut D, left_secs: u64) {
     let (cx, cy) = NOTICE_CENTRE;
 
     for (from, to) in [((-8.0, -8.0), (8.0, 8.0)), ((8.0, -8.0), (-8.0, 8.0))] {
-        segment(target, (cx + from.0, cy + from.1), (cx + to.0, cy + to.1), 4.0, WHITE, ERR_SOLID);
+        segment(
+            target,
+            (cx + from.0, cy + from.1),
+            (cx + to.0, cy + to.1),
+            4.0,
+            WHITE,
+            ERR_SOLID,
+        );
     }
 
     let (x, w) = (NOTICE_TEXT_X - 8, WIDTH - (NOTICE_TEXT_X - 8) as u32 - M as u32);
 
     card(target, (x, 120, w, 44), RADIUS, SURFACE, BORDER, CANVAS);
-    text(target, &format!("Pairing screen in {left_secs} s"), (x + 10, 128), &P9, TEXT_2);
+    text(
+        target,
+        &format!("Pairing screen in {left_secs} s"),
+        (x + 10, 128),
+        &P9,
+        TEXT_2,
+    );
     fill_rect(target, x + 10, 148, w - 20, 4, BORDER);
-    fill_rect(target, x + 10, 148, (w - 20) * left_secs.min(REVOKED_SECS) as u32 / REVOKED_SECS as u32, 4, ERR);
+    fill_rect(
+        target,
+        x + 10,
+        148,
+        (w - 20) * left_secs.min(REVOKED_SECS) as u32 / REVOKED_SECS as u32,
+        4,
+        ERR,
+    );
 }
 
 fn update_required<D: DrawTarget<Color = Rgb565>>(target: &mut D) {
@@ -327,7 +445,16 @@ fn update_required<D: DrawTarget<Color = Rgb565>>(target: &mut D) {
     );
 
     let (cx, cy) = NOTICE_CENTRE;
-    let mut arrow = |from: (f32, f32), to: (f32, f32)| segment(target, (cx + from.0, cy + from.1), (cx + to.0, cy + to.1), 4.0, CANVAS, WARN);
+    let mut arrow = |from: (f32, f32), to: (f32, f32)| {
+        segment(
+            target,
+            (cx + from.0, cy + from.1),
+            (cx + to.0, cy + to.1),
+            4.0,
+            CANVAS,
+            WARN,
+        )
+    };
 
     arrow((0.0, 12.0), (0.0, -12.0));
     arrow((-10.0, -2.0), (0.0, -12.0));
@@ -351,7 +478,14 @@ fn qr<D: DrawTarget<Color = Rgb565>>(target: &mut D, data: &str, (left, top): (i
     for y in 0..modules {
         for x in 0..modules {
             if code.get_module(x, y) {
-                fill_rect(target, left + (x + QUIET) * scale, top + (y + QUIET) * scale, scale as u32, scale as u32, CANVAS);
+                fill_rect(
+                    target,
+                    left + (x + QUIET) * scale,
+                    top + (y + QUIET) * scale,
+                    scale as u32,
+                    scale as u32,
+                    CANVAS,
+                );
             }
         }
     }
@@ -365,7 +499,10 @@ fn pairing_screen<D: DrawTarget<Color = Rgb565>>(target: &mut D, pairing: Option
     let Some(pairing) = pairing else {
         text_centered(target, "Not linked yet", 56, &P14, TEXT);
 
-        for (i, line) in ["The pairing code shows up here", "once the node is online."].iter().enumerate() {
+        for (i, line) in ["The pairing code shows up here", "once the node is online."]
+            .iter()
+            .enumerate()
+        {
             text_centered(target, line, 90 + i as i32 * 16, &P9, TEXT_2);
         }
 
@@ -386,13 +523,30 @@ fn pairing_screen<D: DrawTarget<Color = Rgb565>>(target: &mut D, pairing: Option
 fn no_wifi<D: DrawTarget<Color = Rgb565>>(target: &mut D, access_point: &AccessPoint) {
     background(target);
     header(target, None, false, None);
-    qr(target, &rh_fw_logic::portal::wifi_qr(&access_point.ssid, &access_point.password), (M, 30), 132);
+    qr(
+        target,
+        &rh_fw_logic::portal::wifi_qr(&access_point.ssid, &access_point.password),
+        (M, 30),
+        132,
+    );
 
     text(target, "No Wi-Fi", (QR_TEXT_X, 32), &P12, WARN);
     text(target, "Join this network", (QR_TEXT_X, 56), &P9, TEXT_3);
-    text(target, &shorten_middle(&access_point.ssid, 26), (QR_TEXT_X, 69), &P10, TEXT);
+    text(
+        target,
+        &shorten_middle(&access_point.ssid, 26),
+        (QR_TEXT_X, 69),
+        &P10,
+        TEXT,
+    );
     text(target, "Password", (QR_TEXT_X, 90), &P9, TEXT_3);
-    text(target, &shorten_middle(&access_point.password, 26), (QR_TEXT_X, 103), &P10, TEXT);
+    text(
+        target,
+        &shorten_middle(&access_point.password, 26),
+        (QR_TEXT_X, 103),
+        &P10,
+        TEXT,
+    );
     text(target, "The setup page opens", (QR_TEXT_X, 134), &P9, TEXT_3);
     text(target, "by itself", (QR_TEXT_X, 148), &P9, TEXT_3);
 }
@@ -408,7 +562,14 @@ fn boot<D: DrawTarget<Color = Rgb565>>(target: &mut D, phase: f32, step: &str) {
     for offset in [0.0, 0.5] {
         let p = (phase + offset).fract();
 
-        ring(target, centre, 48.0 + 24.0 * p, 2.0, mix(BRAND, CANVAS, ((1.0 - p) * 150.0) as u8), CANVAS);
+        ring(
+            target,
+            centre,
+            48.0 + 24.0 * p,
+            2.0,
+            mix(BRAND, CANVAS, ((1.0 - p) * 150.0) as u8),
+            CANVAS,
+        );
     }
 
     logo::draw_tile(target, (88 - SIZE as i32 / 2, 88 - SIZE as i32 / 2), SIZE, CANVAS);
@@ -419,6 +580,12 @@ fn boot<D: DrawTarget<Color = Rgb565>>(target: &mut D, phase: f32, step: &str) {
     for dot in 0..3 {
         let active = (phase * 3.0) as i32 == dot;
 
-        disc(target, ((TEXT_X + 3 + dot * 14) as f32, 128.0), 3.0, if active { ACCENT } else { TEXT_OFF }, CANVAS);
+        disc(
+            target,
+            ((TEXT_X + 3 + dot * 14) as f32, 128.0),
+            3.0,
+            if active { ACCENT } else { TEXT_OFF },
+            CANVAS,
+        );
     }
 }

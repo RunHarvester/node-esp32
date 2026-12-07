@@ -156,13 +156,17 @@ impl Panel {
         // RAMWR (back to the window's corner) and goes on with RAMWRC. `esp_lcd_panel_draw_bitmap` sent CASET and RASET
         // per frame as back-to-back DMA transactions; under network load the second one found the first one's
         // descriptor not yet written back and failed ("gdma-link: lli full"), and the driver started it anyway.
-        for (command, first, last) in [(sys::LCD_CMD_CASET, 0, WIDTH as i32 - 1), (sys::LCD_CMD_RASET, Y_GAP, Y_GAP + HEIGHT as i32 - 1)] {
+        for (command, first, last) in [
+            (sys::LCD_CMD_CASET, 0, WIDTH as i32 - 1),
+            (sys::LCD_CMD_RASET, Y_GAP, Y_GAP + HEIGHT as i32 - 1),
+        ] {
             let range = [(first >> 8) as u8, first as u8, (last >> 8) as u8, last as u8];
 
             esp!(unsafe { sys::esp_lcd_panel_io_tx_param(io, command as i32, range.as_ptr().cast(), range.len()) })?;
         }
 
-        let strip = unsafe { sys::esp_lcd_i80_alloc_draw_buffer(io, STRIP_BYTES, sys::MALLOC_CAP_INTERNAL) } as *mut u16;
+        let strip =
+            unsafe { sys::esp_lcd_i80_alloc_draw_buffer(io, STRIP_BYTES, sys::MALLOC_CAP_INTERNAL) } as *mut u16;
 
         anyhow::ensure!(!strip.is_null(), "no internal DMA memory for the screen strip");
 
@@ -180,7 +184,10 @@ impl Panel {
         let waiting = Instant::now();
 
         while !TRANSFER_DONE.load(Ordering::Acquire) {
-            anyhow::ensure!(waiting.elapsed() < TRANSFER_TIMEOUT, "the previous strip never left the bus");
+            anyhow::ensure!(
+                waiting.elapsed() < TRANSFER_TIMEOUT,
+                "the previous strip never left the bus"
+            );
             thread::sleep(Duration::from_millis(1));
         }
 
@@ -195,11 +202,17 @@ impl Panel {
             // SAFETY: `strip` holds STRIP_PIXELS pixels, `rows` at most that many, and no transfer is running.
             unsafe { ptr::copy_nonoverlapping(rows.as_ptr(), self.strip, rows.len()) };
 
-            let command = if index == 0 { sys::LCD_CMD_RAMWR as i32 } else { LCD_CMD_RAMWRC };
+            let command = if index == 0 {
+                sys::LCD_CMD_RAMWR as i32
+            } else {
+                LCD_CMD_RAMWRC
+            };
 
             TRANSFER_DONE.store(false, Ordering::Release);
 
-            if let Err(error) = esp!(unsafe { sys::esp_lcd_panel_io_tx_color(self.io, command, self.strip as *const _, rows.len() * 2) }) {
+            if let Err(error) = esp!(unsafe {
+                sys::esp_lcd_panel_io_tx_color(self.io, command, self.strip as *const _, rows.len() * 2)
+            }) {
                 TRANSFER_DONE.store(true, Ordering::Release);
 
                 return Err(error.into());
@@ -215,8 +228,16 @@ impl Panel {
 
         let duty = percent.min(100) * 255 / 100;
 
-        esp!(unsafe { sys::ledc_set_duty(sys::ledc_mode_t_LEDC_LOW_SPEED_MODE, sys::ledc_channel_t_LEDC_CHANNEL_0, duty) })?;
-        esp!(unsafe { sys::ledc_update_duty(sys::ledc_mode_t_LEDC_LOW_SPEED_MODE, sys::ledc_channel_t_LEDC_CHANNEL_0) })?;
+        esp!(unsafe {
+            sys::ledc_set_duty(
+                sys::ledc_mode_t_LEDC_LOW_SPEED_MODE,
+                sys::ledc_channel_t_LEDC_CHANNEL_0,
+                duty,
+            )
+        })?;
+        esp!(unsafe {
+            sys::ledc_update_duty(sys::ledc_mode_t_LEDC_LOW_SPEED_MODE, sys::ledc_channel_t_LEDC_CHANNEL_0)
+        })?;
 
         Ok(())
     }
@@ -225,5 +246,10 @@ impl Panel {
 /// `(left, right)` = GPIO0, GPIO14; `true` while pressed (the pins are pulled up, a press pulls them low).
 pub fn buttons() -> (bool, bool) {
     // SAFETY: plain pin level reads.
-    unsafe { (sys::gpio_get_level(PIN_BUTTON_LEFT) == 0, sys::gpio_get_level(PIN_BUTTON_RIGHT) == 0) }
+    unsafe {
+        (
+            sys::gpio_get_level(PIN_BUTTON_LEFT) == 0,
+            sys::gpio_get_level(PIN_BUTTON_RIGHT) == 0,
+        )
+    }
 }

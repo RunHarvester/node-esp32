@@ -110,7 +110,10 @@ pub fn check_and_install(
 
     let key = parse_public_key(request.release_key)?;
     let manifest_bytes = fetch.get(request.manifest_url, MAX_MANIFEST_BYTES)?;
-    let signature = fetch.get(&format!("{}{SIGNATURE_SUFFIX}", request.manifest_url), MAX_SIGNATURE_BYTES)?;
+    let signature = fetch.get(
+        &format!("{}{SIGNATURE_SUFFIX}", request.manifest_url),
+        MAX_SIGNATURE_BYTES,
+    )?;
     // Nothing of the manifest is read before the signature over its exact bytes is right.
     let manifest = verify_manifest(&manifest_bytes, &String::from_utf8_lossy(&signature), &key)?;
     let now = i64::try_from(request.now_unix)
@@ -175,7 +178,11 @@ pub fn check_and_install(
             });
         }
 
-        let hash: String = hasher.finalize_reset().iter().map(|byte| format!("{byte:02x}")).collect();
+        let hash: String = hasher
+            .finalize_reset()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
 
         if hash != wanted_hash {
             return Err(UpdateError::HashMismatch);
@@ -245,7 +252,9 @@ pub fn settle_attempt(store: &dyn Store, running: &Version, now_unix: u64) -> Op
     };
 
     // The failure is written first: if that fails the attempt record stays and the next start tries again.
-    store.set(OTA_BAD_VERSION, &format!("{} {}", failed.version, failed.at_unix)).ok()?;
+    store
+        .set(OTA_BAD_VERSION, &format!("{} {}", failed.version, failed.at_unix))
+        .ok()?;
     let _ = store.delete(OTA_TRY_VERSION);
 
     Some(failed)
@@ -313,7 +322,8 @@ mod tests {
 
     /// A signed manifest of version 0.2.0 whose board artifact is `IMAGE` (or absent for another board).
     fn manifest(with_board: bool) -> Vec<u8> {
-        let mut artifacts = serde_json::json!({ "windows-x86_64": { "url": "https://x/win", "sha256": "00", "size": 1 } });
+        let mut artifacts =
+            serde_json::json!({ "windows-x86_64": { "url": "https://x/win", "sha256": "00", "size": 1 } });
 
         if with_board {
             artifacts["esp32s3-tdisplay"] = serde_json::json!({
@@ -444,7 +454,10 @@ mod tests {
         let site = signed(true);
         let mut slot = Slot::default();
 
-        assert_eq!(run(&site, &mut slot, None).unwrap(), Outcome::Installed(Version::new(0, 2, 0)));
+        assert_eq!(
+            run(&site, &mut slot, None).unwrap(),
+            Outcome::Installed(Version::new(0, 2, 0))
+        );
         assert!(slot.booted);
         assert_eq!(*slot.written.borrow(), IMAGE);
     }
@@ -544,9 +557,15 @@ mod tests {
         let skipped = Outcome::Skipped(Version::new(0, 2, 0));
 
         assert_eq!(run(&site, &mut slot, Some(&failed)).unwrap(), skipped);
-        assert_eq!(run_at(&site, &mut slot, Some(&failed), NOW + 365 * 24 * 3600, false).unwrap(), skipped);
+        assert_eq!(
+            run_at(&site, &mut slot, Some(&failed), NOW + 365 * 24 * 3600, false).unwrap(),
+            skipped
+        );
         assert_eq!(run_at(&site, &mut slot, Some(&failed), NOW, true).unwrap(), skipped);
-        assert_eq!(run_at(&site, &mut slot, Some(&failed), NOW + 6 * 3600 - 1, true).unwrap(), skipped);
+        assert_eq!(
+            run_at(&site, &mut slot, Some(&failed), NOW + 6 * 3600 - 1, true).unwrap(),
+            skipped
+        );
         assert!(!slot.opened);
 
         let installed = run_at(&site, &mut slot, Some(&failed), NOW + 6 * 3600, true).unwrap();
@@ -561,7 +580,10 @@ mod tests {
             at_unix: NOW,
         };
 
-        assert!(matches!(run(&site, &mut other, Some(&older)), Ok(Outcome::Installed(_))));
+        assert!(matches!(
+            run(&site, &mut other, Some(&older)),
+            Ok(Outcome::Installed(_))
+        ));
     }
 
     #[test]
@@ -613,7 +635,13 @@ mod tests {
 
         let failed = settle_attempt(&store, &old, NOW).unwrap();
 
-        assert_eq!(failed, FailedImage { version: new.clone(), at_unix: NOW });
+        assert_eq!(
+            failed,
+            FailedImage {
+                version: new.clone(),
+                at_unix: NOW
+            }
+        );
         assert_eq!(load_failed(&store), Some(failed));
         assert!(store.get(OTA_TRY_VERSION).unwrap().is_none());
         assert_eq!(settle_attempt(&store, &old, NOW + 1), None);

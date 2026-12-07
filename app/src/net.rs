@@ -97,7 +97,8 @@ impl Net {
     pub fn start_radio(&mut self) -> anyhow::Result<()> {
         use esp_idf_svc::wifi::{ClientConfiguration, Configuration};
 
-        self.wifi.set_configuration(&Configuration::Client(ClientConfiguration::default()))?;
+        self.wifi
+            .set_configuration(&Configuration::Client(ClientConfiguration::default()))?;
         self.wifi.start()?;
 
         Ok(())
@@ -109,15 +110,21 @@ impl Net {
         use esp_idf_svc::wifi::{AccessPointConfiguration, AuthMethod, ClientConfiguration, Configuration};
 
         let access_point = AccessPointConfiguration {
-            ssid: ssid.try_into().map_err(|_| anyhow::anyhow!("access point name too long"))?,
-            password: password.try_into().map_err(|_| anyhow::anyhow!("access point password too long"))?,
+            ssid: ssid
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("access point name too long"))?,
+            password: password
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("access point password too long"))?,
             auth_method: AuthMethod::WPA2Personal,
             max_connections: 4,
             ..Default::default()
         };
 
-        self.wifi
-            .set_configuration(&Configuration::Mixed(ClientConfiguration::default(), access_point.clone()))?;
+        self.wifi.set_configuration(&Configuration::Mixed(
+            ClientConfiguration::default(),
+            access_point.clone(),
+        ))?;
         self.access_point = Some(access_point);
 
         if !self.wifi.is_started()? {
@@ -152,9 +159,17 @@ impl Net {
         use esp_idf_svc::wifi::{AuthMethod, ClientConfiguration, Configuration};
 
         let client = ClientConfiguration {
-            ssid: ssid.try_into().map_err(|_| "The network name is too long.".to_owned())?,
-            password: password.try_into().map_err(|_| "The password is too long.".to_owned())?,
-            auth_method: if password.is_empty() { AuthMethod::None } else { AuthMethod::WPA2Personal },
+            ssid: ssid
+                .try_into()
+                .map_err(|_| "The network name is too long.".to_owned())?,
+            password: password
+                .try_into()
+                .map_err(|_| "The password is too long.".to_owned())?,
+            auth_method: if password.is_empty() {
+                AuthMethod::None
+            } else {
+                AuthMethod::WPA2Personal
+            },
             ..Default::default()
         };
         let configuration = match &self.access_point {
@@ -198,19 +213,20 @@ impl Net {
             .ok_or_else(|| anyhow::anyhow!("no Wi-Fi configured"))?;
         let password = store.get(WIFI_PASS)?.unwrap_or_default();
 
-        self.wifi.set_configuration(&Configuration::Client(ClientConfiguration {
-            ssid: ssid.as_str().try_into().map_err(|_| anyhow::anyhow!("SSID too long"))?,
-            password: password
-                .as_str()
-                .try_into()
-                .map_err(|_| anyhow::anyhow!("Wi-Fi password too long"))?,
-            auth_method: if password.is_empty() {
-                AuthMethod::None
-            } else {
-                AuthMethod::WPA2Personal
-            },
-            ..Default::default()
-        }))?;
+        self.wifi
+            .set_configuration(&Configuration::Client(ClientConfiguration {
+                ssid: ssid.as_str().try_into().map_err(|_| anyhow::anyhow!("SSID too long"))?,
+                password: password
+                    .as_str()
+                    .try_into()
+                    .map_err(|_| anyhow::anyhow!("Wi-Fi password too long"))?,
+                auth_method: if password.is_empty() {
+                    AuthMethod::None
+                } else {
+                    AuthMethod::WPA2Personal
+                },
+                ..Default::default()
+            }))?;
 
         if !self.wifi.is_started()? {
             self.wifi.start()?;
@@ -271,7 +287,11 @@ impl Net {
     /// What keeps the chosen network up while the node runs.
     pub fn keeper(&self, store: &impl Store) -> Keeper {
         #[cfg(feature = "lte")]
-        if let Some(modem) = self.lte.get().filter(|_| rh_fw_logic::lte::Uplink::load(store) == rh_fw_logic::lte::Uplink::Lte) {
+        if let Some(modem) = self
+            .lte
+            .get()
+            .filter(|_| rh_fw_logic::lte::Uplink::load(store) == rh_fw_logic::lte::Uplink::Lte)
+        {
             return Keeper::Lte(modem.clone());
         }
 

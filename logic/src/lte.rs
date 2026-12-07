@@ -36,7 +36,11 @@ impl Uplink {
     }
 
     pub fn load(store: &impl Store) -> Self {
-        store.get(UPLINK).ok().flatten().map_or(Self::Wifi, |text| Self::parse(&text))
+        store
+            .get(UPLINK)
+            .ok()
+            .flatten()
+            .map_or(Self::Wifi, |text| Self::parse(&text))
     }
 }
 
@@ -64,7 +68,10 @@ pub fn bars(dbm: i32) -> u8 {
 
 /// The text after `tag` on the line of the answer that starts with it.
 fn payload<'a>(response: &'a str, tag: &str) -> Option<&'a str> {
-    response.lines().find_map(|line| line.trim().strip_prefix(tag)).map(str::trim)
+    response
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(tag))
+        .map(str::trim)
 }
 
 /// `+CSQ: 20,99`.
@@ -78,7 +85,11 @@ pub fn parse_csq(response: &str) -> Option<Signal> {
 pub fn parse_cops(response: &str) -> Option<String> {
     let line = payload(response, "+COPS:")?;
     let name = line.split('"').nth(1)?;
-    let name: String = name.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').take(24).collect();
+    let name: String = name
+        .chars()
+        .filter(|c| c.is_ascii_graphic() || *c == ' ')
+        .take(24)
+        .collect();
 
     (!name.trim().is_empty()).then_some(name)
 }
@@ -187,7 +198,10 @@ pub fn at_end(received: &str) -> Option<AtEnd> {
 
 /// The access point name goes into an AT command: letters, digits, dot, dash, underscore only (empty = the SIM's own).
 pub fn valid_apn(apn: &str) -> bool {
-    apn.len() <= 63 && apn.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    apn.len() <= 63
+        && apn
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
 /// What happened to the PPP address since the last look.
@@ -273,20 +287,38 @@ mod tests {
         assert_eq!(parse_csq("+CSQ: 0,99\r\nOK").map(Signal::dbm), Some(-113));
         assert_eq!(parse_csq("+CME ERROR: 10"), None);
 
-        assert_eq!(parse_cops("+COPS: 0,0,\"Beeline\",7\r\n\r\nOK\r\n").as_deref(), Some("Beeline"));
+        assert_eq!(
+            parse_cops("+COPS: 0,0,\"Beeline\",7\r\n\r\nOK\r\n").as_deref(),
+            Some("Beeline")
+        );
         assert_eq!(parse_cops("+COPS: 0\r\nOK"), None, "not registered: no name");
-        assert_eq!(parse_cops("+COPS: 0,0,\"\u{41e}\u{43f}\u{435}\u{440}\u{430}\u{442}\u{43e}\u{440} X\",7").as_deref(), Some(" X"));
+        assert_eq!(
+            parse_cops("+COPS: 0,0,\"\u{41e}\u{43f}\u{435}\u{440}\u{430}\u{442}\u{43e}\u{440} X\",7").as_deref(),
+            Some(" X")
+        );
 
-        assert_eq!(parse_registration("+CEREG: 0,1\r\nOK", "+CEREG:"), Some(Registration::Home));
-        assert_eq!(parse_registration("+CEREG: 2,5,\"1A2B\",\"01\",7\r\nOK", "+CEREG:"), Some(Registration::Roaming));
-        assert_eq!(parse_registration("+CEREG: 0,2", "+CEREG:").map(Registration::is_registered), Some(false));
+        assert_eq!(
+            parse_registration("+CEREG: 0,1\r\nOK", "+CEREG:"),
+            Some(Registration::Home)
+        );
+        assert_eq!(
+            parse_registration("+CEREG: 2,5,\"1A2B\",\"01\",7\r\nOK", "+CEREG:"),
+            Some(Registration::Roaming)
+        );
+        assert_eq!(
+            parse_registration("+CEREG: 0,2", "+CEREG:").map(Registration::is_registered),
+            Some(false)
+        );
         assert_eq!(parse_registration("+CEREG: 0,1", "+CREG:"), None);
         assert_eq!(parse_sim("+CPIN: READY\r\nOK"), Some("READY"));
 
         // OK ends a chat only as a whole line; the echo of a command that merely contains it does not.
         assert_eq!(at_end("AT+COPS?\r\r\n+COPS: 0\r\n"), None);
         assert_eq!(at_end("\r\nOK\r\n"), Some(AtEnd::Ok));
-        assert_eq!(at_end("+CME ERROR: 10\r\n"), Some(AtEnd::Error("+CME ERROR: 10".into())));
+        assert_eq!(
+            at_end("+CME ERROR: 10\r\n"),
+            Some(AtEnd::Error("+CME ERROR: 10".into()))
+        );
         assert_eq!(at_end("ATD*99#\r\r\nCONNECT 3600000\r\n"), Some(AtEnd::Connect));
         assert_eq!(at_end("NO CARRIER\r\n"), Some(AtEnd::Error("NO CARRIER".into())));
 
@@ -328,7 +360,11 @@ mod tests {
 
         // A dead peer (or a failed signal read that took the link down): no address, one `Lost`, and the keeper sees it.
         assert_eq!((watch.apply(Ended), watch.ip()), (LinkChange::Lost, None));
-        assert_eq!(watch.apply(Ended), LinkChange::Same, "the PPP status event after our own take-down");
+        assert_eq!(
+            watch.apply(Ended),
+            LinkChange::Same,
+            "the PPP status event after our own take-down"
+        );
         assert_eq!((watch.apply(GotIp(b)), watch.ip()), (LinkChange::Up, Some(b)));
     }
 
@@ -342,13 +378,26 @@ mod tests {
         let (a, b) = ([10, 64, 3, 7], [10, 77, 1, 2]);
 
         assert_eq!(watch.apply(GotIp(a)), LinkChange::Up);
-        assert_eq!((watch.apply(Deassigned { netif_up: false }), watch.ip()), (LinkChange::Lost, None));
-        assert_eq!(watch.apply(Deassigned { netif_up: false }), LinkChange::Same, "its late twin");
+        assert_eq!(
+            (watch.apply(Deassigned { netif_up: false }), watch.ip()),
+            (LinkChange::Lost, None)
+        );
+        assert_eq!(
+            watch.apply(Deassigned { netif_up: false }),
+            LinkChange::Same,
+            "its late twin"
+        );
 
         // A new session; the stale event of the old one arrives after its address.
         assert_eq!(watch.apply(GotIp(b)), LinkChange::Up);
-        assert_eq!((watch.apply(Deassigned { netif_up: true }), watch.ip()), (LinkChange::Same, Some(b)));
-        assert_eq!((watch.apply(Deassigned { netif_up: false }), watch.ip()), (LinkChange::Lost, None));
+        assert_eq!(
+            (watch.apply(Deassigned { netif_up: true }), watch.ip()),
+            (LinkChange::Same, Some(b))
+        );
+        assert_eq!(
+            (watch.apply(Deassigned { netif_up: false }), watch.ip()),
+            (LinkChange::Lost, None)
+        );
     }
 
     /// The escape (`+++`) is answered only after seconds, behind whatever PPP the ring collected meanwhile: the answer
@@ -395,6 +444,9 @@ mod tests {
 
         assert_eq!(answer.push(b"\r\nNO CARR"), None);
         assert_eq!(answer.push(b"IER\r\n"), Some(AtEnd::Error("NO CARRIER".into())));
-        assert_eq!(Answer::default().push(b"\r\nCONNECT 150000000\r\n"), Some(AtEnd::Connect));
+        assert_eq!(
+            Answer::default().push(b"\r\nCONNECT 150000000\r\n"),
+            Some(AtEnd::Connect)
+        );
     }
 }

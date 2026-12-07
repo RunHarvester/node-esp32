@@ -117,30 +117,70 @@ pub fn gallery() -> Vec<Shot> {
     };
 
     vec![
-        shot("01-boot-a", Scene::Boot { phase: 0.05, step: "Connecting to Wi-Fi".to_owned() }, 100),
-        shot("02-boot-b", Scene::Boot { phase: 0.55, step: "Connecting to Wi-Fi".to_owned() }, 100),
+        shot(
+            "01-boot-a",
+            Scene::Boot {
+                phase: 0.05,
+                step: "Connecting to Wi-Fi".to_owned(),
+            },
+            100,
+        ),
+        shot(
+            "02-boot-b",
+            Scene::Boot {
+                phase: 0.55,
+                step: "Connecting to Wi-Fi".to_owned(),
+            },
+            100,
+        ),
         shot("03-main-online", main(Status::Online), 100),
         shot("04-main-connecting", main(Status::Connecting), 100),
         shot("05-main-paused", main(Status::Paused(PauseReason::Manual)), 100),
         shot(
             "06-main-traffic-limit",
-            main(Status::Paused(PauseReason::TrafficLimit { resume_at_unix: 1_798_761_600 })),
+            main(Status::Paused(PauseReason::TrafficLimit {
+                resume_at_unix: 1_798_761_600,
+            })),
             100,
         ),
         shot(
             "07-main-gateway-unreachable",
-            main(Status::GatewayUnreachable { attempt: 3, retry_in: Duration::from_secs(12) }),
+            main(Status::GatewayUnreachable {
+                attempt: 3,
+                retry_in: Duration::from_secs(12),
+            }),
             100,
         ),
-        shot("08-service", Scene::Service { snapshot: snapshot(Status::Online), device: device() }, 100),
+        shot(
+            "08-service",
+            Scene::Service {
+                snapshot: snapshot(Status::Online),
+                device: device(),
+            },
+            100,
+        ),
         shot("09-revoked", Scene::Revoked { left_secs: 7 }, 100),
         shot("10-update-required", Scene::UpdateRequired, 100),
         shot("11-pairing", Scene::Pairing(Some(pairing())), 100),
         shot("12-no-wifi", Scene::NoWifi(access_point()), 100),
         shot("13-main-dim", main(Status::Online), crate::input::DIM_PERCENT),
         shot("14-main-widest-values", widest(), 100),
-        shot("15-main-lte", Scene::Main { snapshot: snapshot(Status::Online), device: device_lte() }, 100),
-        shot("16-service-lte", Scene::Service { snapshot: snapshot(Status::Online), device: device_lte() }, 100),
+        shot(
+            "15-main-lte",
+            Scene::Main {
+                snapshot: snapshot(Status::Online),
+                device: device_lte(),
+            },
+            100,
+        ),
+        shot(
+            "16-service-lte",
+            Scene::Service {
+                snapshot: snapshot(Status::Online),
+                device: device_lte(),
+            },
+            100,
+        ),
     ]
 }
 

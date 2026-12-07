@@ -36,11 +36,19 @@ fn scaled(rgb: &[u8], (w, h): (usize, usize), scale: usize) -> Vec<u8> {
 }
 
 fn write(path: &Path, rgb: &[u8], (w, h): (usize, usize)) {
-    let mut encoder = png::Encoder::new(BufWriter::new(File::create(path).expect("create png")), w as u32, h as u32);
+    let mut encoder = png::Encoder::new(
+        BufWriter::new(File::create(path).expect("create png")),
+        w as u32,
+        h as u32,
+    );
 
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().expect("png header").write_image_data(rgb).expect("png data");
+    encoder
+        .write_header()
+        .expect("png header")
+        .write_image_data(rgb)
+        .expect("png data");
 }
 
 fn main() {
@@ -65,7 +73,11 @@ fn main() {
         let image = rgb(&shown);
 
         write(&dir.join(format!("{}.png", shot.name)), &image, (w, h));
-        write(&dir.join(format!("{}-x3.png", shot.name)), &scaled(&image, (w, h), 3), (w * 3, h * 3));
+        write(
+            &dir.join(format!("{}-x3.png", shot.name)),
+            &scaled(&image, (w, h), 3),
+            (w * 3, h * 3),
+        );
 
         let (left, top) = (gap + (index % columns) * (w + gap), gap + (index / columns) * (h + gap));
 

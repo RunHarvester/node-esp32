@@ -61,8 +61,15 @@ impl Debounced {
 enum State {
     Idle,
     /// One button held: `right` tells which, `long` that the long press already fired.
-    Single { right: bool, since: u64, long: bool },
-    Both { since: u64, fired: bool },
+    Single {
+        right: bool,
+        since: u64,
+        long: bool,
+    },
+    Both {
+        since: u64,
+        fired: bool,
+    },
     /// A gesture that ended in a way that means nothing: wait until everything is released.
     Draining,
 }
@@ -105,18 +112,32 @@ impl Buttons {
                 (false, false) => State::Idle,
                 (true, true) => {
                     events.pressed = true;
-                    State::Both { since: now, fired: false }
+                    State::Both {
+                        since: now,
+                        fired: false,
+                    }
                 }
                 (only_left, _) => {
                     events.pressed = true;
-                    State::Single { right: !only_left, since: now, long: false }
+                    State::Single {
+                        right: !only_left,
+                        since: now,
+                        long: false,
+                    }
                 }
             },
-            State::Single { right: is_right, since, long } => {
+            State::Single {
+                right: is_right,
+                since,
+                long,
+            } => {
                 let (own, other) = if is_right { (right, left) } else { (left, right) };
 
                 match (own, other) {
-                    (true, true) => State::Both { since: now, fired: false },
+                    (true, true) => State::Both {
+                        since: now,
+                        fired: false,
+                    },
                     (false, true) => State::Draining,
                     (false, false) => {
                         if !long && now - since < LONG_MS {
@@ -127,7 +148,11 @@ impl Buttons {
                     }
                     (true, false) if is_right && !long && now - since >= LONG_MS => {
                         events.gesture = Some(Gesture::Long);
-                        State::Single { right: true, since, long: true }
+                        State::Single {
+                            right: true,
+                            since,
+                            long: true,
+                        }
                     }
                     (true, false) => self.state,
                 }
@@ -314,7 +339,10 @@ mod tests {
 
     /// Holds the levels from `from` to `to` ms (10 ms polls) and collects what the controller does.
     fn hold(controller: &mut Controller, from: u64, to: u64, left: bool, right: bool) -> Vec<Action> {
-        (from..=to).step_by(10).filter_map(|now| controller.poll(now, left, right)).collect()
+        (from..=to)
+            .step_by(10)
+            .filter_map(|now| controller.poll(now, left, right))
+            .collect()
     }
 
     #[test]
@@ -382,13 +410,19 @@ mod tests {
         assert!(controller.dimmed());
         assert!(hold(&mut controller, later + 100, later + 1500, false, true).is_empty());
         hold(&mut controller, later + 1510, later + 1600, false, false);
-        assert_eq!(hold(&mut controller, later + 2000, later + 3000, false, true), vec![Action::TogglePause]);
+        assert_eq!(
+            hold(&mut controller, later + 2000, later + 3000, false, true),
+            vec![Action::TogglePause]
+        );
 
         // Serial gestures follow the same rule.
         controller.dimmer.touch(later + 3100);
         controller.dimmer.tick(later + 3100 + DIM_AFTER_MS);
         assert_eq!(controller.inject(later + 3100 + DIM_AFTER_MS, Gesture::Long), None);
-        assert_eq!(controller.inject(later + 3200 + DIM_AFTER_MS, Gesture::Long), Some(Action::TogglePause));
+        assert_eq!(
+            controller.inject(later + 3200 + DIM_AFTER_MS, Gesture::Long),
+            Some(Action::TogglePause)
+        );
 
         // Activity restarts the five minutes.
         controller.dimmer.tick(later + 3200 + DIM_AFTER_MS + DIM_AFTER_MS - 1);

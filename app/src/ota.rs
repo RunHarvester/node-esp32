@@ -51,7 +51,9 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 /// Shortened by build variables in `dev-insecure` builds (QEMU scenarios); a product build always uses the defaults.
 #[cfg(feature = "dev-insecure")]
 fn tuned(variable: Option<&str>, default: Duration) -> Duration {
-    variable.and_then(|secs| secs.parse().ok()).map_or(default, Duration::from_secs)
+    variable
+        .and_then(|secs| secs.parse().ok())
+        .map_or(default, Duration::from_secs)
 }
 
 #[cfg(not(feature = "dev-insecure"))]
@@ -135,7 +137,9 @@ impl Fetch for EspFetch {
         let mut piece = vec![0u8; PIECE_BYTES];
 
         loop {
-            let read = connection.read(&mut piece).map_err(|error| transport(format!("download interrupted: {error}")))?;
+            let read = connection
+                .read(&mut piece)
+                .map_err(|error| transport(format!("download interrupted: {error}")))?;
 
             if read == 0 {
                 return Ok(());
@@ -171,9 +175,14 @@ pub fn running_unverified() -> bool {
 
     // SAFETY: the running partition is a static entry of the partition table; the state is written into `state`.
     // An image that was not started through OTA (the first flash) has no state and gives an error: not unverified.
-    let known = unsafe { sys::esp_ota_get_state_partition(sys::esp_ota_get_running_partition(), &mut state) } == sys::ESP_OK;
+    let known =
+        unsafe { sys::esp_ota_get_state_partition(sys::esp_ota_get_running_partition(), &mut state) } == sys::ESP_OK;
 
-    known && matches!(state, sys::esp_ota_img_states_t_ESP_OTA_IMG_NEW | sys::esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY)
+    known
+        && matches!(
+            state,
+            sys::esp_ota_img_states_t_ESP_OTA_IMG_NEW | sys::esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY
+        )
 }
 
 /// The trial of a new image: the first tunnel confirms it, [`ROLLBACK_AFTER`] without one rolls the board back.
@@ -181,7 +190,10 @@ pub fn probation(unverified: bool) -> Arc<Probation> {
     let timeout = tuned(option_env!("RH_OTA_ROLLBACK_SECS"), ROLLBACK_AFTER);
 
     if unverified {
-        log::warn!("ota: new firmware on trial; it needs a tunnel within {} s, or the board goes back", timeout.as_secs());
+        log::warn!(
+            "ota: new firmware on trial; it needs a tunnel within {} s, or the board goes back",
+            timeout.as_secs()
+        );
     }
 
     Arc::new(Probation::new(unverified, Instant::now(), timeout))
@@ -240,14 +252,23 @@ pub fn spawn_rollback_watch(probation: Arc<Probation>, store: Arc<NvsStore>) {
 }
 
 /// The daily check and the one `Hooks::check_ota` asks for after a 426, for ever on the runtime.
-pub async fn run(shared: Shared, store: Arc<NvsStore>, wanted: Arc<Notify>, version: &'static str, jitter: fn() -> f64) {
+pub async fn run(
+    shared: Shared,
+    store: Arc<NvsStore>,
+    wanted: Arc<Notify>,
+    version: &'static str,
+    jitter: fn() -> f64,
+) {
     // The first check comes 2 minutes after the start plus up to 2 more, so a fleet that restarted together spreads out.
     let mut wait = tuned(option_env!("RH_OTA_FIRST_CHECK_SECS"), FIRST_CHECK_DELAY).mul_f64(1.0 + jitter());
 
     // The clock is right here (SNTP came first). An image that went back before this start is noted as failed.
     if let Ok(running) = Version::parse(version) {
         if let Some(failed) = settle_attempt(&*store, &running, unix_now()) {
-            log::warn!("ota: {} went back (a reset or no tunnel before it was confirmed); it is not tried again", failed.version);
+            log::warn!(
+                "ota: {} went back (a reset or no tunnel before it was confirmed); it is not tried again",
+                failed.version
+            );
         }
     }
 
@@ -263,7 +284,14 @@ pub async fn run(shared: Shared, store: Arc<NvsStore>, wanted: Arc<Notify>, vers
         // Without an account there is no tunnel to confirm a new image: it would only be rolled back.
         let linked = !matches!(status, Status::SignedOut | Status::Revoked);
 
-        log::info!("ota: checking for a new firmware{}", if required { " (the gateway requires an update)" } else { "" });
+        log::info!(
+            "ota: checking for a new firmware{}",
+            if required {
+                " (the gateway requires an update)"
+            } else {
+                ""
+            }
+        );
 
         match check(store.clone(), version, required, linked).await {
             Ok(Outcome::Installed(new)) => {
@@ -299,7 +327,12 @@ pub async fn run(shared: Shared, store: Arc<NvsStore>, wanted: Arc<Notify>, vers
     }
 }
 
-async fn check(store: Arc<NvsStore>, version: &'static str, required: bool, linked: bool) -> Result<Outcome, UpdateError> {
+async fn check(
+    store: Arc<NvsStore>,
+    version: &'static str,
+    required: bool,
+    linked: bool,
+) -> Result<Outcome, UpdateError> {
     let (done, result) = oneshot::channel();
 
     spawn_pinned(c"ota", JOB_STACK_BYTES, move || {

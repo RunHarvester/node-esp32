@@ -55,15 +55,14 @@ use rh_fw_logic::{
     account::Account,
     api::{self, HttpApi},
     backoff::backoff_delay,
-    config,
-    default_name,
+    config, default_name,
     gate::Limits,
     lte::Uplink,
     memory::MemoryGuard,
+    model::Status,
     ota::Probation,
     serial::Command,
     store::{Store, API_URL, SETUP_DONE},
-    model::Status,
     supervisor::{Hooks, Shared, Supervisor},
     ticker::Ticker,
     traffic::Budget,
@@ -169,7 +168,11 @@ fn main() -> anyhow::Result<()> {
         let limits = Limits::load(&*ctx.store);
 
         ctx.shared.gate.set_limits(limits);
-        log::info!("limits: month {} MB, speed {} Mbit/s (0 = no limit)", limits.month_mb, limits.rate_kbit / 1000);
+        log::info!(
+            "limits: month {} MB, speed {} Mbit/s (0 = no limit)",
+            limits.month_mb,
+            limits.rate_kbit / 1000
+        );
     }
 
     ctx.screen.step(if cfg!(feature = "qemu") {
@@ -267,7 +270,13 @@ async fn run(ctx: Ctx, mut commands: UnboundedReceiver<Command>, sntp: SharedSnt
         Box::pin(provision::pair(&ctx.account, &ctx.shared, &ctx.screen)),
         Box::pin(provision::watch_reset(&ctx.account, &ctx.screen)),
         Box::pin(net::keep_link_up(keeper, jitter)),
-        Box::pin(ota::run(ctx.shared.clone(), ctx.store.clone(), ota_wanted, APP_VERSION, jitter)),
+        Box::pin(ota::run(
+            ctx.shared.clone(),
+            ctx.store.clone(),
+            ota_wanted,
+            APP_VERSION,
+            jitter
+        )),
     );
 }
 
@@ -312,7 +321,10 @@ async fn look_up_exit_address(shared: Shared, wanted: Arc<Notify>) {
 
         match probe::exit_address().await {
             Ok(exit) => {
-                log::info!("exit address known (country {})", exit.country.as_deref().unwrap_or("?"));
+                log::info!(
+                    "exit address known (country {})",
+                    exit.country.as_deref().unwrap_or("?")
+                );
                 shared.model.set_exit(Some(exit));
             }
             Err(error) => log::warn!("exit address unknown: {error}"),
@@ -532,7 +544,10 @@ fn connect_network(net: &mut net::Net, ctx: &Ctx, commands: &mut UnboundedReceiv
 
                 let delay = backoff_delay(attempt, jitter());
 
-                log::warn!("network connect failed ({error}), retry {attempt} in {}s", delay.as_secs());
+                log::warn!(
+                    "network connect failed ({error}), retry {attempt} in {}s",
+                    delay.as_secs()
+                );
 
                 if let Some(command) = wait_command(commands, ctx, delay) {
                     apply(command, ctx);
@@ -559,13 +574,19 @@ fn wait_for_time() -> anyhow::Result<EspSntp<'static>> {
         }
     }
 
-    log::info!("time synced: unix {} after {}s", unix_now(), started.elapsed().as_secs());
+    log::info!(
+        "time synced: unix {} after {}s",
+        unix_now(),
+        started.elapsed().as_secs()
+    );
 
     Ok(sntp)
 }
 
 fn unix_now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs())
 }
 
 fn mac() -> [u8; 6] {

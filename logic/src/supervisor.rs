@@ -254,7 +254,10 @@ impl<S: Store, A: Api, D: Dialer, H: Hooks> Supervisor<S, A, D, H> {
         match attempt {
             Attempt::Rejected => {
                 failures.rejected += 1;
-                log::warn!("the API server keeps rejecting the sign-in (rejection {})", failures.rejected);
+                log::warn!(
+                    "the API server keeps rejecting the sign-in (rejection {})",
+                    failures.rejected
+                );
 
                 if failures.rejected >= 2 {
                     REJECTED_PAUSE
@@ -297,7 +300,10 @@ impl<S: Store, A: Api, D: Dialer, H: Hooks> Supervisor<S, A, D, H> {
             .map_err(|error| self.attempt(error))?;
 
         if !known {
-            log::info!("device registered: node id {node_id}, name {}, platform {PLATFORM}", self.name);
+            log::info!(
+                "device registered: node id {node_id}, name {}, platform {PLATFORM}",
+                self.name
+            );
         }
 
         let key = account.device_key().map_err(|error| self.attempt(error))?;
@@ -416,7 +422,10 @@ mod tests {
         fn refresh(&self, refresh_token: &str) -> Result<TokenSet> {
             let mut server = self.0.lock().unwrap();
 
-            if server.refresh_works_for.is_some_and(|works| server.refresh_calls >= works) {
+            if server
+                .refresh_works_for
+                .is_some_and(|works| server.refresh_calls >= works)
+            {
                 return Err(Error::SignedOut);
             }
 
@@ -519,7 +528,11 @@ mod tests {
         let api = FakeApi::default();
         let dialer = Arc::new(ScriptedDialer::default());
         let hooks = Counting::default();
-        let shared = Shared::new(Limits::default(), MemoryGuard::new(Default::default, DEFAULT_FLOOR), Instant::now());
+        let shared = Shared::new(
+            Limits::default(),
+            MemoryGuard::new(Default::default, DEFAULT_FLOOR),
+            Instant::now(),
+        );
 
         store.set(REFRESH_TOKEN, "refresh-0").unwrap();
 
@@ -559,7 +572,9 @@ mod tests {
             self.gateways.push(tokio::spawn(async move {
                 let mut stream = gateway.opener.open().await.unwrap();
 
-                write_frame(&mut stream, &GatewayFrame::Shutdown { reason }).await.unwrap();
+                write_frame(&mut stream, &GatewayFrame::Shutdown { reason })
+                    .await
+                    .unwrap();
                 // The node ends the session on seeing it; keep the gateway side up until then.
                 let _gateway = gateway;
 
@@ -575,7 +590,8 @@ mod tests {
             let gateway = Session::server(gateway_io.compat());
             let node = Session::client_with(node_io.compat(), Default::default());
 
-            self.drivers.push((node.driver.abort_handle(), gateway.driver.abort_handle()));
+            self.drivers
+                .push((node.driver.abort_handle(), gateway.driver.abort_handle()));
             self.gateways.push(tokio::spawn(async move {
                 let _gateway = gateway;
 
@@ -675,8 +691,15 @@ mod tests {
             assert_eq!(rig.supervisor.step().await, Step::Stopped, "{reason:?}");
             assert_eq!(rig.status(), status, "{reason:?}");
             assert_eq!(rig.signed_in(), keeps_credentials, "{reason:?}");
-            assert_eq!(rig.store.get(DEVICE_KEY).unwrap().is_some(), keeps_credentials, "{reason:?}");
-            assert_eq!(rig.supervisor.shared.model.snapshot(Instant::now()).last_shutdown, Some(reason));
+            assert_eq!(
+                rig.store.get(DEVICE_KEY).unwrap().is_some(),
+                keeps_credentials,
+                "{reason:?}"
+            );
+            assert_eq!(
+                rig.supervisor.shared.model.snapshot(Instant::now()).last_shutdown,
+                Some(reason)
+            );
         }
     }
 
@@ -698,7 +721,10 @@ mod tests {
 
         for expected in [500, 1000, 2000] {
             rig.script(Err(ConnectError::Unreachable("no route".into())));
-            assert_eq!(rig.supervisor.step().await, Step::Retry(Duration::from_millis(expected)));
+            assert_eq!(
+                rig.supervisor.step().await,
+                Step::Retry(Duration::from_millis(expected))
+            );
         }
 
         match rig.status() {
@@ -788,7 +814,11 @@ mod tests {
         }
 
         assert_eq!(rig.dialer.tokens.lock().unwrap().len(), 2, "reconnected");
-        assert_eq!(rig.hooks.tunnel_ups(), 2, "online again, so the exit address is looked up again");
+        assert_eq!(
+            rig.hooks.tunnel_ups(),
+            2,
+            "online again, so the exit address is looked up again"
+        );
         assert_eq!(rig.status(), Status::Replaced);
     }
 
