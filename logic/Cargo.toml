@@ -17,7 +17,7 @@ qemu = []
 
 [dependencies]
 async-tungstenite = { version = "0.29", default-features = false }
-base64 = "0.22"
+base64 = "0.23"
 # Only for `ensure_current` (manifest expiry): no clock feature, the caller hands over unix seconds.
 chrono = { version = "0.4", default-features = false }
 futures = "0.3"

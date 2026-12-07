@@ -104,6 +104,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
 name = "base64ct"
 version = "1.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -739,7 +745,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1788,7 +1794,7 @@ name = "rh-fw-logic"
 version = "0.1.0"
 dependencies = [
  "async-tungstenite",
- "base64",
+ "base64 0.23.1",
  "chrono",
  "ed25519-dalek",
  "futures",
@@ -1820,7 +1826,7 @@ name = "rh-node-update"
 version = "0.1.1"
 source = "git+https://github.com/RunHarvester/node-core?tag=v0.1.1#fde8846d640bdd1f821a02aa1868a13a86a8aa9a"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "chrono",
  "ed25519-dalek",
  "semver",
@@ -1836,7 +1842,7 @@ version = "0.1.1"
 source = "git+https://github.com/RunHarvester/node-core?tag=v0.1.1#fde8846d640bdd1f821a02aa1868a13a86a8aa9a"
 dependencies = [
  "async-tungstenite",
- "base64",
+ "base64 0.22.1",
  "ed25519-dalek",
  "futures",
  "pharos",
@@ -1889,7 +1895,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2171,7 +2177,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2552,7 +2558,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
