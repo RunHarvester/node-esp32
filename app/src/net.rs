@@ -240,6 +240,16 @@ impl Net {
         Ok(())
     }
 
+    /// Whether the network [`Self::connect`] brought up is still there.
+    pub fn is_up(&self) -> bool {
+        #[cfg(feature = "lte")]
+        if self.lte.get().is_some_and(|modem| modem.has_ip()) {
+            return true;
+        }
+
+        self.wifi.is_up().unwrap_or(false)
+    }
+
     pub fn ip(&self) -> anyhow::Result<String> {
         #[cfg(feature = "lte")]
         if let Some(modem) = self.lte.get().filter(|modem| modem.has_ip()) {
@@ -346,6 +356,10 @@ impl Net {
         self.eth.wait_netif_up()?;
 
         Ok(())
+    }
+
+    pub fn is_up(&self) -> bool {
+        self.eth.is_up().unwrap_or(false)
     }
 
     pub fn ip(&self) -> anyhow::Result<String> {

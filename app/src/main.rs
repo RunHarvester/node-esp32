@@ -189,7 +189,7 @@ fn main() -> anyhow::Result<()> {
     ctx.screen.step("Setting the clock");
 
     // Nothing that checks certificates or signatures runs before the clock is right.
-    let sntp: SharedSntp = Arc::new(Mutex::new(Some(wait_for_time()?)));
+    let sntp: SharedSntp = Arc::new(Mutex::new(Some(wait_for_time(&mut net, &ctx, &mut commands)?)));
 
     // tokio's reactor needs eventfd; the VFS driver has to be mounted before the runtime exists.
     let _eventfs = MountedEventfs::mount(5)?;
@@ -557,8 +557,13 @@ fn connect_network(net: &mut net::Net, ctx: &Ctx, commands: &mut UnboundedReceiv
     }
 }
 
-/// Blocks until the first SNTP synchronisation.
-fn wait_for_time() -> anyhow::Result<EspSntp<'static>> {
+/// Blocks until the first SNTP synchronisation. The link keeper starts only with the runtime, so a network lost before
+/// the first answer (a router that is still booting) is joined again here.
+fn wait_for_time(
+    net: &mut net::Net,
+    ctx: &Ctx,
+    commands: &mut UnboundedReceiver<Command>,
+) -> anyhow::Result<EspSntp<'static>> {
     let sntp = EspSntp::new_default()?;
     let started = Instant::now();
     let mut logged = Instant::now();
@@ -566,11 +571,18 @@ fn wait_for_time() -> anyhow::Result<EspSntp<'static>> {
     log::info!("waiting for time: SNTP");
 
     while sntp.get_sync_status() != SyncStatus::Completed {
-        thread::sleep(Duration::from_millis(250));
+        if let Some(command) = wait_command(commands, ctx, Duration::from_millis(250)) {
+            apply(command, ctx);
+        }
 
         if logged.elapsed() >= TIME_LOG_INTERVAL {
             logged = Instant::now();
             log::info!("waiting for time: no SNTP answer yet, {}s", started.elapsed().as_secs());
+
+            if !net.is_up() {
+                log::warn!("the network went away before the clock was set, reconnecting");
+                connect_network(net, ctx, commands);
+            }
         }
     }
 

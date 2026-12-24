@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+
+### Fixed
+
+- A node whose network drops before the clock is set (a router still starting after a power cut) joins it again instead
+  of waiting for a power cycle; the factory reset works while it waits.
+- When DNS over HTTPS is blocked, connections that were waiting for it go to the system resolver at once instead of each
+  waiting for it to fail.
+
+### Security
+
+- node-core 0.1.3: stricter address policy (only `2000::/3` is public IPv6; the node refuses its own addresses and its
+  own IPv6 network). See its
+  [changelog](https://github.com/RunHarvester/node-core/blob/v0.1.3/CHANGELOG.md).
+
 ## [0.1.2] - 2026-12-07
 
 ### Changed
@@ -29,6 +44,7 @@ First public release.
 - Optional SIMCom A7670E LTE uplink (`lte` feature), a locked production profile (Secure Boot v2, flash encryption,
   encrypted NVS) and an experimental headless ESP32-C3 build; these have not run on hardware yet.
 
-[Unreleased]: https://github.com/RunHarvester/node-esp32/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/RunHarvester/node-esp32/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/RunHarvester/node-esp32/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RunHarvester/node-esp32/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RunHarvester/node-esp32/releases/tag/v0.1.1

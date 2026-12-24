@@ -101,15 +101,18 @@ impl Resolver {
                 return Ok(cached);
             }
 
-            let asked = tokio::time::timeout(DOH_LOOKUP_TIMEOUT, doh(key.clone()))
-                .await
-                .unwrap_or_else(|_| Err(io::Error::other("DoH timed out")));
+            // Or it found DoH down: every lookup in the queue would wait for the same failure, one after another.
+            if self.doh_is_up() {
+                let asked = tokio::time::timeout(DOH_LOOKUP_TIMEOUT, doh(key.clone()))
+                    .await
+                    .unwrap_or_else(|_| Err(io::Error::other("DoH timed out")));
 
-            match asked {
-                Ok(answers) => return Ok(self.keep(key, answers)),
-                Err(error) => {
-                    log::debug!("DoH failed ({error}); the system resolver answers for a while");
-                    *self.doh_down_until.lock().expect("doh lock") = Some(Instant::now() + self.retry_after);
+                match asked {
+                    Ok(answers) => return Ok(self.keep(key, answers)),
+                    Err(error) => {
+                        log::debug!("DoH failed ({error}); the system resolver answers for a while");
+                        *self.doh_down_until.lock().expect("doh lock") = Some(Instant::now() + self.retry_after);
+                    }
                 }
             }
         }
@@ -402,6 +405,36 @@ mod tests {
             2,
             "DoH is tried again after the pause"
         );
+    }
+
+    /// Lookups that queued for the turn behind the one that found DoH down must not each wait for DoH to fail again.
+    #[tokio::test]
+    async fn queued_lookups_skip_doh_once_the_first_one_found_it_down() {
+        let (doh_calls, system_calls) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let calls = doh_calls.clone();
+        let resolver = Resolver::with_lookups(
+            Some(Arc::new(move |_| {
+                calls.fetch_add(1, Ordering::SeqCst);
+
+                Box::pin(async {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+
+                    Err(io::Error::other("unreachable"))
+                })
+            })),
+            answering(&["93.184.216.34"], &system_calls),
+            DOH_RETRY_AFTER,
+        );
+
+        let (first, second, third) = tokio::join!(
+            resolver.lookup("a.example"),
+            resolver.lookup("b.example"),
+            resolver.lookup("c.example")
+        );
+
+        assert!([first, second, third].iter().all(|answer| answer.is_ok()));
+        assert_eq!(doh_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(system_calls.load(Ordering::SeqCst), 3);
     }
 
     #[tokio::test]
